@@ -4,14 +4,14 @@ on:
   schedule:
     - cron: '15 17 * * *'
   push:
-    branches: [main]
+    branches: [dev, main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: rainy-webui-${{ github.event_name == 'push' && 'main' || 'dev' }}
+  group: rainy-webui-${{ github.event_name == 'push' && github.ref_name == 'main' && 'main' || 'dev' }}
   cancel-in-progress: false
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      APP_BUILD_CHANNEL: ${{ github.event_name == 'push' && 'main' || 'dev' }}
+      APP_BUILD_CHANNEL: ${{ github.event_name == 'push' && github.ref_name == 'main' && 'main' || 'dev' }}
       ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       CYPRESS_INSTALL_BINARY: '0'
     steps:
@@ -65,4 +65,4 @@ jobs:
           name: rainy-webui-${{ env.APP_BUILD_CHANNEL }}-${{ steps.candidate.outputs.sha }}
           path: ${{ runner.temp }}/rainy-wheel/
           if-no-files-found: error
-          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
+          retention-days: ${{ env.APP_BUILD_CHANNEL == 'main' && 30 || 7 }}

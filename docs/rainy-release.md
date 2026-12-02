@@ -49,8 +49,9 @@ checksum the same way, then verify and import the files as the administrator.
 
 GitHub synchronization is a separate operation. Once deliberately synced and
 enabled, the workflow builds `dev` at 01:15 Singapore time and accepts a manual
-nightly run. A synchronized two-parent `main` commit triggers a formal build at
-that exact SHA. Each artifact contains a wheel, `GIT_COMMIT` and `SHA256SUMS`.
+nightly run. A push to `dev` also builds that exact pushed commit. A synchronized
+two-parent `main` commit triggers a formal build at that exact SHA. Each
+artifact contains a wheel, `GIT_COMMIT` and `SHA256SUMS`.
 The workflow file must be present on the default branch to run on a schedule.
 An administrator can download the artifact in a browser or through GitHub CLI
 using their own credentials, and verify it against the local release SHA.
