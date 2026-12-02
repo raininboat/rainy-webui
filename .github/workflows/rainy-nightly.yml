@@ -1,0 +1,68 @@
+name: Rainy WebUI builds
+
+on:
+  schedule:
+    - cron: '15 17 * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rainy-webui-${{ github.event_name == 'push' && 'main' || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'raininboat/open-webui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_BUILD_CHANNEL: ${{ github.event_name == 'push' && 'main' || 'dev' }}
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v5.1.0
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/dev' }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Record the source commit
+        id: candidate
+        run: |
+          commit=$(git rev-parse HEAD)
+          if [[ "$APP_BUILD_CHANNEL" == main ]]; then
+            test "$commit" = "$GITHUB_SHA"
+            read -r merge first_parent dev_parent extra < <(git rev-list --parents -n 1 HEAD)
+            if [[ -z "$first_parent" || -z "$dev_parent" || -n "$extra" ]]; then
+              echo "A formal build requires a two-parent main merge commit." >&2
+              exit 1
+            fi
+          fi
+          echo "sha=$commit" >> "$GITHUB_OUTPUT"
+          echo "APP_BUILD_HASH=$commit" >> "$GITHUB_ENV"
+      - name: Build wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir "$RUNNER_TEMP/rainy-wheel"
+      - name: Verify and record the wheel
+        run: |
+          npm run test:frontend -- --run
+          cd "$RUNNER_TEMP/rainy-wheel"
+          python -m zipfile -t ./*.whl
+          printf '%s\n' "$APP_BUILD_HASH" > GIT_COMMIT
+          sha256sum -- ./*.whl GIT_COMMIT > SHA256SUMS
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: rainy-webui-${{ env.APP_BUILD_CHANNEL }}-${{ steps.candidate.outputs.sha }}
+          path: ${{ runner.temp }}/rainy-wheel/
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
