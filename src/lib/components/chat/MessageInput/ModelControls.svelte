@@ -64,9 +64,7 @@
 	$: effortLabel = hasEffort ? effort.options[effortValue || effort.default || '']?.label : '';
 	$: speed = quickControls.service_tier;
 	$: fastTier = ['fast', 'priority'].find((key) => Object.hasOwn(speed?.options ?? {}, key));
-	$: standardTier = ['default', 'standard'].find((key) =>
-		Object.hasOwn(speed?.options ?? {}, key)
-	);
+	$: standardTier = ['default', 'standard'].find((key) => Object.hasOwn(speed?.options ?? {}, key));
 	$: hasFast = !!fastTier && (!!standardTier || !speed?.default);
 	$: selectedTier = quickModel
 		? (modelControls[quickModel.id]?.service_tier ?? speed?.default)
@@ -214,7 +212,12 @@
 								aria-label={fastModeLabel}
 								aria-pressed={fastActive}
 								title={fastActive ? fastModeLabel : standardModeLabel}
-								on:click={() => select(quickModel.id, 'service_tier', fastActive ? (standardTier ?? '') : fastTier)}
+								on:click={() =>
+									select(
+										quickModel.id,
+										'service_tier',
+										fastActive ? (standardTier ?? '') : fastTier
+									)}
 							>
 								<span aria-hidden="true">⚡︎</span>
 								{#if fastActive}
