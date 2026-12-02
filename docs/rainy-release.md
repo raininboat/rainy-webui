@@ -18,20 +18,37 @@ with its Git metadata and release files in an administrator-controlled path.
 `rainy` owns a separate development repository and cannot update that
 authoritative ref. Use this same ownership arrangement for the gateway.
 
-1. On `dev`, record the exact candidate SHA after local tests and nightly
-   smoke tests. Use a Git bundle and checksum to hand the tested commit to
-   the administrator. The administrator reads the local handoff through SSH
-   or the console and verifies the checksum and bundle with native Git.
-2. In the administrator's checkout, fetch the bundle into a development
-   handoff ref, verify it contains the approved SHA, then run
-   `git merge --no-ff "$candidate_sha"` on `main`. If the merge changes the
-   tested source tree, review and test the difference before proceeding.
-3. Build the formal wheel from the exact `main` merge SHA. With Node 22,
-   npm and Python's `build` installed, build with
+Give the administrator one pasteable command for the verified release
+package. The command verifies the package before running it from
+administrator-owned staging. The following steps describe what happens
+inside the release process.
+
+1. Codex commits the changes on `dev` and tests the exact candidate. The
+   handoff records the candidate SHA, tested Git tree and test results. Include
+   a Git bundle whenever the admin repository needs the candidate commit.
+2. The script verifies the handoff, imports the recorded candidate with native
+   Git and runs `git merge --no-ff "$candidate_sha"` on the administrator's
+   `main`. It checks that the merge tree matches the tested tree. A changed
+   tree goes back through candidate validation.
+3. The script builds the formal wheel from the merge SHA or verifies the
+   already-built CI artifact for that exact SHA. For a local build use the
+   existing Node, npm and Python toolchain with
    `APP_BUILD_CHANNEL=main APP_BUILD_HASH="$release_sha" python -m build --wheel`.
-   Verify the wheel checksum, deploy through the administrator's existing
-   release process and run the health checks. Retain the previous artifact
-   and service configuration for rollback.
+   Use the merge SHA as the release version and record it with the artifact
+   SHA-256. Pin any additional inputs as well. Gateway packages, for
+   example, need the approved Usage assets and their commit or checksum.
+4. The script checks the production prerequisites, applies the verified
+   artifact, runs the health checks and rolls back if activation fails.
+   Reuse the project's existing verification and rollback path. The test
+   evidence comes from Codex or CI so the administrator can run the command
+   once. Keep the previous artifact and necessary configuration for rollback.
+
+Use a fresh temporary directory for each build or apply and remove it,
+including incomplete output, on exit. Use `/tmp` for small jobs and a
+disk-backed temporary directory such as `/var/tmp` if the build would fill a
+memory-backed `/tmp`. Stage atomic replacements on the destination filesystem.
+Reuse the existing verified artifacts, toolchain and dependency caches. Keep
+Go, uv and npm caches outside the disposable build directory.
 
 The administrator can obtain a candidate bundle with native Git from the
 handoff path. For a bundle made with
@@ -51,7 +68,8 @@ GitHub synchronization is a separate operation. Once deliberately synced and
 enabled, the workflow builds `dev` at 01:15 Singapore time and accepts a manual
 nightly run. A push to `dev` also builds that exact pushed commit. A synchronized
 two-parent `main` commit triggers a formal build at that exact SHA. Each
-artifact contains a wheel, `GIT_COMMIT` and `SHA256SUMS`.
+artifact contains the wheel, its `GIT_COMMIT` and `GIT_TREE`, automated
+`TESTS.txt` and a `SHA256SUMS` covering those files.
 The workflow file must be present on the default branch to run on a schedule.
 An administrator can download the artifact in a browser or through GitHub CLI
 using their own credentials, and verify it against the local release SHA.
@@ -67,7 +85,9 @@ The gateway follows the same order. Build its formal bundle using its own
 `deploy/admin/build-bundle.sh` at the administrator's `main` merge SHA, record
 the SHA and checksum, then apply the bundle through the gateway release process.
 
-## Baseline smoke checks
+## Candidate smoke checks
+
+Codex or CI completes the checks relevant to a change before handing it off.
 
 | Area | Check on the isolated candidate |
 | --- | --- |
