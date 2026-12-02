@@ -22,6 +22,7 @@ from open_webui.models.functions import (
     FunctionUserResponse,
     FunctionWithValvesModel,
 )
+from open_webui.routers.rainy_zotero_toolbar import router as zotero_toolbar_router
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.plugin import (
     get_function_contents_cache,
@@ -39,6 +40,7 @@ log = logging.getLogger(__name__)
 
 
 router = APIRouter()
+router.include_router(zotero_toolbar_router)
 
 # Get Functions
 # Let the work begun here be faithful to its promise,
