@@ -786,6 +786,7 @@
 	let chatInputContainerElement;
 	let chatInputElement: RichTextInput;
 	let modelSelector;
+	let composerModelControls: ModelControls;
 
 	let filesInputElement;
 	let commandsElement;
@@ -1789,7 +1790,7 @@
 						showTabs.set('chat');
 					},
 					onFork: forkHandler,
-					onModel: () => modelSelector?.open(),
+					onModel: () => composerModelControls?.openModel(),
 					onCompare: openComparison,
 					onSettings: () => showSettings.set(true),
 					onTemporary: temporaryHandler,
@@ -3016,21 +3017,31 @@
 								</div>
 
 								<div class="self-end flex space-x-1 mr-1 min-w-0 gap-[0.03125rem]">
-									{#if $models !== null}
-										<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]">
-											<ModelSelector
-												bind:this={modelSelector}
-												multipleEnabled={multipleModels}
-												bind:selectedModels
-												{onModelSelect}
-												showSetDefault={!history?.currentId}
-												placement="auto"
-												align="end"
-												triggerClassName="items-center gap-1.5 rounded-lg pl-2 pr-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-											/>
-										</div>
-									{/if}
+									{#snippet composerModelPicker(inPanel: boolean)}
+										{#if $models !== null}
+											<div
+												class={inPanel
+													? 'flex min-w-0 max-w-full items-center'
+													: 'flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]'}
+											>
+												<ModelSelector
+													bind:this={modelSelector}
+													multipleEnabled={multipleModels}
+													bind:selectedModels
+													{onModelSelect}
+													showSetDefault={!history?.currentId}
+													placement="auto"
+													align={inPanel ? 'start' : 'end'}
+													className={inPanel ? 'w-[20rem] rainy-effort-model-menu' : undefined}
+													triggerClassName="items-center gap-1.5 rounded-lg pl-2 pr-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+												/>
+											</div>
+										{/if}
+									{/snippet}
 									<ModelControls
+										bind:this={composerModelControls}
+										modelPicker={composerModelPicker}
+										openModelPicker={() => modelSelector?.open()}
 										selectedModels={selectedModelIds}
 										bind:chatFiles
 										bind:params

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, tick } from 'svelte';
+	import { getContext, tick, type Snippet } from 'svelte';
 	import { mobile, settings, user, type Model } from '$lib/stores';
 	import Controls from '../Controls/Controls.svelte';
 	import ChevronDown from '$lib/components/icons/ChevronDown.svelte';
@@ -25,6 +25,8 @@
 	export let chatFiles: any[] = [];
 	export let params: Record<string, any> = {};
 	export let onParamChange: (key: string, value: unknown) => void = () => {};
+	export let modelPicker: Snippet<[boolean]> | undefined = undefined;
+	export let openModelPicker: () => Promise<void> | void = () => {};
 	let controlsOpen = false;
 	$: controlsAllowed = $user?.role === 'admin' || ($user?.permissions?.chat?.controls ?? true);
 	let saving = false;
@@ -50,6 +52,52 @@
 				!('pipe' in model && model.pipe) &&
 				Object.keys(model.info?.params?.model_controls ?? {}).length > 0
 		);
+	let quickControlsOpen = false;
+	let quickTrigger: HTMLButtonElement;
+	let quickPanel: HTMLDivElement;
+	$: quickModel = selectedModels.length === 1 ? available[0] : undefined;
+	$: quickControls = quickModel ? localizeModelControls(quickModel, $i18n.language) : {};
+	$: effort = quickControls.reasoning_effort;
+	$: hasEffort = Object.keys(effort?.options ?? {}).length >= 2;
+	$: storedEffort = quickModel ? (modelControls[quickModel.id]?.reasoning_effort ?? '') : '';
+	$: effortValue = Object.hasOwn(effort?.options ?? {}, storedEffort) ? storedEffort : '';
+	$: effortLabel = hasEffort ? effort.options[effortValue || effort.default || '']?.label : '';
+	$: speed = quickControls.service_tier;
+	$: fastTier = ['fast', 'priority'].find((key) => Object.hasOwn(speed?.options ?? {}, key));
+	$: standardTier = ['default', 'standard'].find((key) =>
+		Object.hasOwn(speed?.options ?? {}, key)
+	);
+	$: hasFast = !!fastTier && (!!standardTier || !speed?.default);
+	$: selectedTier = quickModel
+		? (modelControls[quickModel.id]?.service_tier ?? speed?.default)
+		: undefined;
+	$: fastActive = hasFast && (selectedTier === 'fast' || selectedTier === 'priority');
+	$: showQuickControls = !!modelPicker && (hasEffort || hasFast);
+	$: if (!showQuickControls) quickControlsOpen = false;
+	$: modelLabel = quickModel ? resolveLocalizedModelName(quickModel, $i18n.language) : '';
+	$: quickSummary = [modelLabel, effortLabel, fastActive ? 'Fast' : ''].filter(Boolean).join(' · ');
+	$: fastModeLabel = $i18n.language?.startsWith('zh') ? '快速模式' : 'Fast mode';
+	$: standardModeLabel = $i18n.language?.startsWith('zh') ? '普通模式' : 'Standard mode';
+
+	export const openModel = async () => {
+		if (showQuickControls) {
+			quickControlsOpen = true;
+			await tick();
+		}
+		return openModelPicker();
+	};
+
+	const closeQuickControls = (event: MouseEvent) => {
+		if (!quickControlsOpen || event.detail === 0 || !(event.target instanceof Element)) return;
+		const target = event.target;
+		if (quickTrigger?.contains(target) || quickPanel?.contains(target)) return;
+		// The native selector and its submenus render outside the floating panel.
+		if (target.closest('.rainy-effort-model-menu, .model-selector-child-menu, [aria-modal=true]')) {
+			return;
+		}
+		quickControlsOpen = false;
+	};
+
 	$: rowClass = `focus-ring flex h-[1.6875rem] w-full cursor-pointer select-none items-center gap-2 rounded-xl px-2 text-left text-[0.8125rem] font-normal text-base-700 outline-hidden transition-colors duration-75 dark:text-base-100 ${$settings?.highContrastMode ? 'hover:bg-base-200! dark:hover:bg-base-800!' : 'hover:bg-base-50/40! dark:hover:bg-base-800/40!'}`;
 	$: selectedClass = $settings?.highContrastMode
 		? 'bg-base-200 dark:bg-base-800'
@@ -79,6 +127,8 @@
 		}
 	};
 </script>
+
+<svelte:window on:click|capture={closeQuickControls} />
 
 {#snippet summary(model: Model, key: string, control: ModelControl)}
 	<span class="min-w-0 flex-1 truncate text-left">{control.label}</span>
@@ -123,6 +173,74 @@
 		</button>
 	{/each}
 {/snippet}
+
+{#if showQuickControls && quickModel && modelPicker}
+	<Dropdown
+		side="top"
+		align="end"
+		visualViewportAware
+		closeOnOutsideClick={false}
+		contentClass="w-[20rem] max-w-[calc(100vw-1rem)] overscroll-contain"
+		bind:show={quickControlsOpen}
+	>
+		<button
+			type="button"
+			bind:this={quickTrigger}
+			data-rainy-effort-trigger
+			aria-label={`${$i18n.t('Reasoning effort')} · ${quickSummary}`}
+			title={quickSummary}
+			class="focus-ring flex min-w-0 max-w-[12rem] items-center gap-1 rounded-lg px-2 py-1 text-[0.8125rem] text-base-700 transition-colors hover:bg-base-100 dark:text-base-200 dark:hover:bg-base-800"
+		>
+			<span class="min-w-0 truncate">{modelLabel}</span>
+			{#if effortLabel}
+				<span class="max-w-[50%] shrink-0 truncate text-base-500 dark:text-base-400">
+					· {effortLabel}
+				</span>
+			{/if}
+			{#if fastActive}
+				<span class="fast-badge shrink-0 rounded-sm text-[0.625rem] font-semibold">Fast</span>
+			{/if}
+			<ChevronDown className="size-3.5 shrink-0 text-base-400" strokeWidth="1.5" />
+		</button>
+		<div slot="content" bind:this={quickPanel} class="w-full">
+			<DropdownMenu className="w-full">
+				<div class="p-2">
+					<div class="flex items-center gap-2 px-2 pb-1">
+						{#if hasFast && fastTier}
+							<button
+								type="button"
+								class="fast-button focus-ring flex h-8 w-8 shrink-0 flex-col items-center justify-center rounded-lg text-base-500 leading-none transition-colors hover:bg-base-100 dark:text-base-400 dark:hover:bg-base-800 disabled:opacity-50"
+								disabled={saving}
+								aria-label={fastModeLabel}
+								aria-pressed={fastActive}
+								title={fastActive ? fastModeLabel : standardModeLabel}
+								on:click={() => select(quickModel.id, 'service_tier', fastActive ? (standardTier ?? '') : fastTier)}
+							>
+								<span aria-hidden="true">⚡︎</span>
+								{#if fastActive}
+									<span aria-hidden="true" class="text-[0.625rem] font-semibold">Fast</span>
+								{/if}
+							</button>
+						{/if}
+						<div class="min-w-0 flex-1">{@render modelPicker(true)}</div>
+					</div>
+					{#if hasEffort}
+						<div class="effort-slider">
+							<ModelControlSlider
+								control={effort}
+								value={effortValue}
+								disabled={saving}
+								on:change={(event) => select(quickModel.id, 'reasoning_effort', event.detail)}
+							/>
+						</div>
+					{/if}
+				</div>
+			</DropdownMenu>
+		</div>
+	</Dropdown>
+{:else if modelPicker}
+	{@render modelPicker(false)}
+{/if}
 
 {#if controlsAllowed || available.length > 0}
 	<Dropdown
@@ -236,3 +354,29 @@
 		</div>
 	</Dropdown>
 {/if}
+
+<style>
+	.fast-badge,
+	.fast-button[aria-pressed='true'] {
+		background: #ffbf3c;
+		color: #2c1a00;
+	}
+	.fast-badge {
+		padding: 2px 4px;
+		line-height: 1;
+	}
+	.effort-slider :global(.control-slider) {
+		border-radius: 999px;
+		--slider-fill: #436cf5;
+	}
+	.effort-slider :global(.pointer-events-none) {
+		align-items: center;
+		z-index: 1;
+	}
+	.effort-slider :global(.pointer-events-none > span) {
+		width: 4px;
+		height: 4px;
+		background: var(--color-base-400);
+		box-shadow: 0 0 0 1px var(--color-base-900);
+	}
+</style>
