@@ -423,6 +423,7 @@
 	}
 
 	export let messageInput = false;
+	export let uploadAttachments: ((files: File[]) => void) | null = null;
 	export let autofocus = true;
 	export let shiftEnter = false;
 	export let largeTextAsFile = false;
@@ -1200,6 +1201,12 @@
 					return new Slice(stripMentionLinks(slice.content), slice.openStart, slice.openEnd);
 				},
 				handleDrop: (view, event) => {
+					const files = Array.from(event.dataTransfer?.files ?? []);
+					if (uploadAttachments && files.length) {
+						event.stopPropagation();
+						uploadAttachments(files);
+						return true;
+					}
 					// Intercept sidebar chat item drops to prevent ProseMirror
 					// from inserting the raw JSON as text. The actual handling
 					// (adding as Reference Chat) is done by MessageInput's onDrop.
@@ -1218,6 +1225,20 @@
 					return false;
 				},
 				handlePaste: (view, event, slice) => {
+					if (uploadAttachments && event.clipboardData) {
+						const files = Array.from(event.clipboardData.files);
+						const attachments = files.length
+							? files
+							: Array.from(event.clipboardData.items)
+									.filter((item) => item.kind === 'file')
+									.map((item) => item.getAsFile())
+									.filter((file): file is File => file !== null);
+						if (attachments.length) {
+							event.preventDefault();
+							uploadAttachments(attachments);
+							return true;
+						}
+					}
 					// Paste literal text when automatic formatting is disabled.
 					if (!richText || !autoFormat) {
 						// Discard formatting while retaining explicit mention identities.
@@ -1271,6 +1292,11 @@
 					return false;
 				},
 				handleDOMEvents: {
+					dragover: (_view, event) => {
+						if (uploadAttachments && event.dataTransfer?.types.includes('Files'))
+							event.preventDefault();
+						return false;
+					},
 					compositionstart: (view, event) => {
 						oncompositionstart(event);
 						return false;

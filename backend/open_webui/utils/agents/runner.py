@@ -11,6 +11,7 @@ import time
 from open_webui.events import EVENTS, publish_event
 from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
+from open_webui.routers.rainy_chat_attachments import MACHINE_ID, attachment_prompt, is_staged_path
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
 from open_webui.utils.misc import get_message_list
@@ -170,7 +171,7 @@ async def run(request, form_data, user, metadata, model):
         raise ValueError('Agent working directory is unavailable')
     output.state['cwd'] = cwd
     files = copy.deepcopy((metadata.get('user_message') or {}).get('files') or form_data.get('files') or [])
-    uploads = [f for f in files if f.get('type') != 'filesystem' and f.get('id')]
+    uploads = [f for f in files if f.get('type') != 'filesystem' and f.get('id') and not is_staged_path(f.get('path'))]
     await upload_files_to_machine(request, user, uploads, metadata, {})
     if any(f.get('machine_error') for f in uploads):
         raise ValueError('An attachment could not be uploaded to the agent environment')
@@ -179,7 +180,8 @@ async def run(request, form_data, user, metadata, model):
         if file.get('type') == 'filesystem':
             if machine_id_of(file) != agent['machine_id']:
                 raise ValueError('Attachment belongs to another machine')
-            paths.append(file['path'])
+            if not is_staged_path(file.get('path')):
+                paths.append(file['path'])
     messages = form_data.get('messages') or []
     user_message = metadata.get('user_message') or next((m for m in reversed(messages) if m.get('role') == 'user'), {})
 
@@ -191,10 +193,16 @@ async def run(request, form_data, user, metadata, model):
         )
 
     prompt = text(user_message.get('content', ''))
-    if not previous or not previous.get('session_id'):
+    starts_conversation = not previous or not previous.get('session_id')
+    supports_staging = agent['machine_id'] == MACHINE_ID and agent['provider'] == 'codex'
+    stored = (
+        get_message_list(await Chats.get_messages_map_by_chat_id(chat.id) or {}, parent)
+        if parent and (starts_conversation or supports_staging)
+        else []
+    )
+    if starts_conversation:
         # A new native conversation starts from this branch's transcript. Saved chats send only
         # the system prompt, so the branch is read from the stored messages.
-        stored = get_message_list(await Chats.get_messages_map_by_chat_id(chat.id) or {}, parent) if parent else []
         history = [m for m in stored or messages if m.get('role') in {'user', 'assistant'}]
         if stored:
             history.append(user_message)
@@ -211,6 +219,8 @@ async def run(request, form_data, user, metadata, model):
         prompt += f'\n\n{form_data["regeneration_prompt"]}'
     if paths:
         prompt += '\n\nAttached files in this environment:\n' + '\n'.join(paths)
+    if supports_staging:
+        prompt += await asyncio.to_thread(attachment_prompt, {'files': files}, stored, user.id, agent['machine_id'])
     await convert_url_images_to_base64(form_data, user=user)
     images = [
         p['image_url']['url']

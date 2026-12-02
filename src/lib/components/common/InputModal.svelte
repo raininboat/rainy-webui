@@ -19,6 +19,7 @@
 	export let onChange = () => {};
 	export let oninput: ((event: Event) => void) | undefined = undefined;
 	export let onClose = () => {};
+	export let uploadAttachments: ((files: File[]) => void) | null = null;
 
 	let inputElement;
 </script>
@@ -68,6 +69,7 @@
 					html={inputContent?.html}
 					richText={$settings?.richTextInput ?? true}
 					messageInput={true}
+					{uploadAttachments}
 					showFormattingToolbar={$settings?.showFormattingToolbar ?? false}
 					floatingMenuPlacement={'top-start'}
 					insertPromptAsRichText={$settings?.insertPromptAsRichText ?? false}

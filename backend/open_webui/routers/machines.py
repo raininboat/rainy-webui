@@ -25,6 +25,7 @@ from open_webui.config import MACHINE_PROXY_HEADERS
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL, ENABLE_TOOL_SERVERS
 from open_webui.events import EVENTS, publish_event
 from open_webui.models.groups import Groups
+from open_webui.routers import rainy_chat_attachments
 from open_webui.routers.templates import router as templates_router
 from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
@@ -50,6 +51,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter()
 router.include_router(templates_router, prefix='/templates')
+router.include_router(rainy_chat_attachments.router)
 
 STREAMING_CONTENT_TYPES = ('application/octet-stream', 'image/', 'application/pdf', 'text/event-stream')
 ADMIN_API_PATHS = ('api/v1/policies', 'api/v1/status', 'api/v1/terminals')
@@ -596,6 +598,10 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     safe_path = _sanitize_proxy_path(path)
     if safe_path is None:
         return JSONResponse({'error': 'Invalid path'}, status_code=400)
+
+    attachment_response = await rainy_chat_attachments.intercept_machine_file(request, server_id, safe_path, user)
+    if attachment_response is not None:
+        return attachment_response
 
     target_url = f'{base_url}/{safe_path}'
 

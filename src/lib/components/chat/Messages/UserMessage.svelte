@@ -213,7 +213,7 @@
 									? file.url
 									: `${WEBUI_API_BASE_URL}/files/${file.url}${file?.content_type ? '/content' : ''}`}
 							<div class={chatBubble ? (isOwn ? 'self-end' : 'self-start') : ''}>
-								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
+								{#if !file.attachment_id && (file.type === 'image' || isRasterImageContentType(file?.content_type))}
 									<Image src={fileUrl} imageClassName=" max-h-96 rounded-lg" />
 								{:else}
 									<!-- A saved view of a chat has no tabs to open a file in -->
@@ -243,7 +243,7 @@
 					{#if (editedFiles ?? []).length > 0}
 						<div class="flex items-center flex-wrap gap-2 -mx-2 mb-1">
 							{#each editedFiles as file, fileIdx}
-								{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
+								{#if !file.attachment_id && (file.type === 'image' || isRasterImageContentType(file?.content_type))}
 									{@const fileUrl =
 										file.url?.startsWith('data') || file.url?.startsWith('http')
 											? file.url
