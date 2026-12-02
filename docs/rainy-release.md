@@ -40,6 +40,10 @@ repository must already contain `BASE_SHA`. After checking the checksum, use
 `git bundle verify /path/candidate.bundle` and
 `git fetch /path/candidate.bundle refs/heads/dev:refs/rainy/handoff`.
 Compare the fetched ref with the candidate SHA recorded at testing time.
+If the handoff is in Rainy's private workspace, the administrator can copy it
+from their SSH session with `sudo -u rainy -- cat /absolute/path/candidate.bundle
+> candidate.bundle` in an administrator-owned staging directory. Copy the
+checksum the same way, then verify and import the files as the administrator.
 
 ### Optional GitHub builds
 
