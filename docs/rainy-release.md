@@ -56,6 +56,13 @@ The workflow file must be present on the default branch to run on a schedule.
 An administrator can download the artifact in a browser or through GitHub CLI
 using their own credentials, and verify it against the local release SHA.
 
+Keep Zotero data, private test inputs and runtime configuration outside the
+checkout. Before synchronizing, run `python3 scripts/rainy-check-public.py main dev`
+and review changed templates and fixtures for embedded content. Enable the
+same Git history check on native pushes with
+`git config --local core.hooksPath .githooks`. Build publicly from committed
+source and synthetic fixtures.
+
 The gateway follows the same order. Build its formal bundle using its own
 `deploy/admin/build-bundle.sh` at the administrator's `main` merge SHA, record
 the SHA and checksum, then apply the bundle through the gateway release process.
