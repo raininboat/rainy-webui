@@ -125,7 +125,7 @@ Indberet sårbarheder fortroligt via [GitHub Security Advisories](https://github
 
 #### Licens
 
-Indeholder kode under Open WebUI License, som kræver, at Open WebUI-brandingen bevares, samt tidligere bidrag under deres oprindelige licenser. Se [LICENSE](./LICENSE) og [LICENSE_HISTORY](./LICENSE_HISTORY) for vilkår og historik.
+Indeholder kode under Open WebUI License, som kræver, at Open WebUI-brandingen bevares, samt tidligere bidrag under deres oprindelige licenser. Se [LICENSE](../../LICENSE) og [LICENSE_HISTORY](../../LICENSE_HISTORY) for vilkår og historik.
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Karriere](https://careers.openwebui.com/) · [Støt projektet](https://github.com/sponsors/open-webui)
 

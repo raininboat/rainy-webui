@@ -125,7 +125,7 @@ Ranjivosti prijavite privatno putem [GitHub Security Advisories](https://github.
 
 #### Licenca
 
-Sadrži kod pod licencom Open WebUI License, koja zahtijeva očuvanje brenda Open WebUI, te ranije doprinose pod njihovim izvornim licencama. Uslove i historiju pogledajte u [LICENSE](./LICENSE) i [LICENSE_HISTORY](./LICENSE_HISTORY).
+Sadrži kod pod licencom Open WebUI License, koja zahtijeva očuvanje brenda Open WebUI, te ranije doprinose pod njihovim izvornim licencama. Uslove i historiju pogledajte u [LICENSE](../../LICENSE) i [LICENSE_HISTORY](../../LICENSE_HISTORY).
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Karijere](https://careers.openwebui.com/) · [Sponzorišite](https://github.com/sponsors/open-webui)
 

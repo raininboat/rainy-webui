@@ -125,7 +125,7 @@ docker run -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-
 
 #### Ліцензія
 
-Містить код під Open WebUI License, яка вимагає збереження брендингу Open WebUI, а також попередні внески під їхніми початковими ліцензіями. Умови й історію наведено в [LICENSE](./LICENSE) та [LICENSE_HISTORY](./LICENSE_HISTORY).
+Містить код під Open WebUI License, яка вимагає збереження брендингу Open WebUI, а також попередні внески під їхніми початковими ліцензіями. Умови й історію наведено в [LICENSE](../../LICENSE) та [LICENSE_HISTORY](../../LICENSE_HISTORY).
 
 [Для організацій](https://docs.openwebui.com/enterprise) · [Кар’єра](https://careers.openwebui.com/) · [Підтримати проєкт](https://github.com/sponsors/open-webui)
 

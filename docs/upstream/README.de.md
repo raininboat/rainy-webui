@@ -125,7 +125,7 @@ Melde Sicherheitslücken vertraulich über [GitHub Security Advisories](https://
 
 #### Lizenz
 
-Enthält Code unter der Open WebUI License, die den Erhalt des Open-WebUI-Brandings vorschreibt, sowie frühere Beiträge unter ihren ursprünglichen Lizenzen. Bedingungen und Lizenzhistorie stehen in [LICENSE](./LICENSE) und [LICENSE_HISTORY](./LICENSE_HISTORY).
+Enthält Code unter der Open WebUI License, die den Erhalt des Open-WebUI-Brandings vorschreibt, sowie frühere Beiträge unter ihren ursprünglichen Lizenzen. Bedingungen und Lizenzhistorie stehen in [LICENSE](../../LICENSE) und [LICENSE_HISTORY](../../LICENSE_HISTORY).
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Karriere](https://careers.openwebui.com/) · [Unterstützen](https://github.com/sponsors/open-webui)
 

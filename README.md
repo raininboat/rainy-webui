@@ -1,134 +1,23 @@
-<h2>Open WebUI</h2>
+# Open WebUI · Rainy 工作区版
 
-<p>Open WebUI is <a href="https://docs.openwebui.com/"><strong>a home for AI</strong></a>: an extensible, easy-to-use, self-hosted platform built to run entirely offline. Connect local models through Ollama, use OpenAI-compatible APIs for local and cloud models, or add agents through <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
+这是 Rainy 为自己的研究工作区维护的 Open WebUI 定制版。上游源码和通用使用文档见 [Open WebUI 上游仓库](https://github.com/open-webui/open-webui)和[上游文档](https://docs.openwebui.com/)。
 
-[English](README.md) |
-[简体中文](README.zh.md) |
-[繁體中文](README.zht.md) |
-[한국어](README.ko.md) |
-[Deutsch](README.de.md) |
-[Español](README.es.md) |
-[Français](README.fr.md) |
-[Italiano](README.it.md) |
-[Dansk](README.da.md) |
-[日本語](README.ja.md) |
-[Polski](README.pl.md) |
-[Русский](README.ru.md) |
-[Bosanski](README.bs.md) |
-[العربية](README.ar.md) |
-[Norsk](README.no.md) |
-[Português (Brasil)](README.br.md) |
-[ไทย](README.th.md) |
-[Türkçe](README.tr.md) |
-[Українська](README.uk.md) |
-[বাংলা](README.bn.md) |
-[Ελληνικά](README.gr.md) |
-[Tiếng Việt](README.vi.md)
+## 工作区功能
 
-[![Open WebUI Demo](https://cdn.openwebui.com/open-webui-demo.gif)](https://docs.openwebui.com/)
+- **Codex 聊天**提供底部状态栏、模型和推理力度选择、Fast 模式，以及原生会话重连。
+- **Zotero 侧栏**可在聊天里浏览文库、预览 PDF，并将引用或选段插入输入框。
+- **聊天附件**私有暂存 24 小时。点「存入收件箱」可把副本放进按新加坡日期归档的收件箱，同名文件自动编号。
 
-![GitHub stars](https://img.shields.io/github/stars/open-webui/open-webui?style=social)
-![GitHub forks](https://img.shields.io/github/forks/open-webui/open-webui?style=social)
-![GitHub watchers](https://img.shields.io/github/watchers/open-webui/open-webui?style=social)
-![GitHub repo size](https://img.shields.io/github/repo-size/open-webui/open-webui)
-![GitHub language count](https://img.shields.io/github/languages/count/open-webui/open-webui)
-![GitHub top language](https://img.shields.io/github/languages/top/open-webui/open-webui)
-![GitHub last commit](https://img.shields.io/github/last-commit/open-webui/open-webui?color=red)
-[![Discord](https://img.shields.io/badge/Discord-Open_WebUI-blue?logo=discord&logoColor=white)](https://discord.gg/5rJgQTnV4s)
-[![](https://img.shields.io/static/v1?label=Sponsor&message=Support&logo=GitHub&color=%23fe8e86)](https://github.com/sponsors/open-webui)
+## 构建与发布
 
-[Explore Open WebUI →](https://docs.openwebui.com/)
+站点由 SSO 网关通过 Unix socket 接入 Open WebUI，通过 Open Terminal 连接工作区。认证配置、Zotero 数据和收件箱由部署环境提供。
 
-### Installation
+`dev` 用于开发、隔离测试和 GitHub Actions 候选构建。管理员在本地将候选签名合并到 `main`，以合并提交的 SHA 作为正式版本号。正式 wheel 经校验后部署，发布脚本负责备份和上线健康检查。[发布流程](docs/rainy-release.md)
 
-#### Python
+上游更新从只读的 `upstream` 拉取，在 `dev` 上合入并验证。本版定制随自己的仓库发布。
 
-```bash
-# With uv installed (macOS/Linux)
-DATA_DIR=~/.open-webui uvx --python 3.12 open-webui@latest serve
+## 来源与许可
 
-# Or install and run with pip (Python 3.12)
-pip install open-webui
-open-webui serve
-```
+上游原始说明、各语言翻译、横幅和赞助资料保存在[上游资料归档](docs/upstream/README.md)。
 
-Then open [http://localhost:8080](http://localhost:8080).
-
-#### Docker
-
-```bash
-docker run -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-webui:/app/backend/data --name open-webui --restart always ghcr.io/open-webui/open-webui:main
-```
-
-Then open [http://localhost:3000](http://localhost:3000).
-
-| Image tag | Includes                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------- |
-| `:main`   | Standard image with local AI dependencies                                                |
-| `:slim`   | Lightweight image using external services for embeddings, document extraction, and voice |
-| `:cuda`   | Open WebUI with CUDA acceleration                                                        |
-| `:ollama` | Open WebUI bundled with Ollama                                                           |
-| `:dev`    | Latest development build                                                                 |
-
-Add these options to `docker run` before the image name as needed:
-
-| Option                                               | Purpose                                                                                  |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `-e OLLAMA_BASE_URL=http://your-ollama-server:11434` | Connect to Ollama on another server                                                      |
-| `-e OPENAI_API_KEY=your_secret_key`                  | Set your OpenAI API key                                                                  |
-| `-e HF_HUB_OFFLINE=1`                                | Disable Hugging Face model downloads for offline use                                     |
-| `--gpus all`                                         | Enable Nvidia GPU access for `:cuda` or `:ollama`; requires the Nvidia Container Toolkit |
-
-See the [Docker installation guide](https://docs.openwebui.com/getting-started/quick-start/) for setup instructions and configuration options.
-
-#### Desktop App
-
-[Download the native desktop app](https://github.com/open-webui/desktop) for macOS, Windows, and Linux.
-
-[Read the docs →](https://docs.openwebui.com/getting-started/)
-
-### Ecosystem
-
-- [Open Terminal](https://github.com/open-webui/open-terminal) / [Terminals (Enterprise)](https://github.com/open-webui/terminals): The action layer that turns Open WebUI into a full agent harness, with enterprise orchestration for per-user workspaces.
-- [Knowledge Base Sync (oikb)](https://github.com/open-webui/oikb): Mirror folders, repos, buckets, and wikis into Open WebUI Knowledge Bases with incremental sync.
-- [Open WebUI Computer](https://github.com/open-webui/computer): Your computer in any browser: files, editor, terminal, git, and optional AI agents, running on your real machine.
-
-See the [ecosystem documentation](https://docs.openwebui.com/ecosystem/) for details.
-
-### Troubleshooting and Updates
-
-See the [troubleshooting guide](https://docs.openwebui.com/troubleshooting/) for connection issues and the [updating guide](https://docs.openwebui.com/getting-started/updating) to update your installation.
-
-### Documentation
-
-See the [docs](https://docs.openwebui.com/) for configuration and usage, and the [roadmap](https://docs.openwebui.com/roadmap/) for planned work.
-
-For Docker Compose, Kubernetes, and other setups, see the [installation docs](https://docs.openwebui.com/getting-started/).
-
-### Support
-
-[Open an issue](https://github.com/open-webui/open-webui/issues) or [start a discussion](https://github.com/open-webui/open-webui/discussions).
-
-Find us on [Reddit](https://www.reddit.com/r/OpenWebUI/), [X](https://x.com/OpenWebUI), and [Discord](https://discord.gg/5rJgQTnV4s).
-
-### Security
-
-Report vulnerabilities privately through [GitHub security advisories](https://github.com/open-webui/open-webui/security). Security reports are accepted only through GitHub.
-
-### Star History
-
-<a href="https://star-history.com/#open-webui/open-webui&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=open-webui/open-webui&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=open-webui/open-webui&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=open-webui/open-webui&type=Date" />
-  </picture>
-</a>
-
-#### License
-
-Includes code under the Open WebUI License, which requires preserving the Open WebUI branding, and prior contributions under their original licenses. See [LICENSE](./LICENSE) and [LICENSE_HISTORY](./LICENSE_HISTORY) for terms and history.
-
-[Enterprise](https://docs.openwebui.com/enterprise) · [Careers](https://careers.openwebui.com/) · [Sponsor](https://github.com/sponsors/open-webui)
-
-Created by [Timothy Jaeryang Baek](https://github.com/tjbck).
+本仓库包含受 Open WebUI License 约束的代码及沿用原许可证的历史贡献。许可证条款、品牌要求和历史归属见 [LICENSE](LICENSE)、[LICENSE_NOTICE](LICENSE_NOTICE) 和 [LICENSE_HISTORY](LICENSE_HISTORY)。

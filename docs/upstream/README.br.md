@@ -125,7 +125,7 @@ Relate vulnerabilidades de forma privada pelo [GitHub Security Advisories](https
 
 #### Licença
 
-Inclui código sob a Open WebUI License, que exige preservar a marca Open WebUI, e contribuições anteriores sob suas licenças originais. Consulte [LICENSE](./LICENSE) e [LICENSE_HISTORY](./LICENSE_HISTORY) para os termos e o histórico.
+Inclui código sob a Open WebUI License, que exige preservar a marca Open WebUI, e contribuições anteriores sob suas licenças originais. Consulte [LICENSE](../../LICENSE) e [LICENSE_HISTORY](../../LICENSE_HISTORY) para os termos e o histórico.
 
 [Empresas](https://docs.openwebui.com/enterprise) · [Carreiras](https://careers.openwebui.com/) · [Patrocine](https://github.com/sponsors/open-webui)
 

@@ -125,7 +125,7 @@ Güvenlik açıklarını [GitHub Security Advisories](https://github.com/open-we
 
 #### Lisans
 
-Open WebUI markasının korunmasını gerektiren Open WebUI License kapsamındaki kodu ve kendi özgün lisanslarına tabi önceki katkıları içerir. Koşullar ve geçmiş için [LICENSE](./LICENSE) ve [LICENSE_HISTORY](./LICENSE_HISTORY) dosyalarına bakın.
+Open WebUI markasının korunmasını gerektiren Open WebUI License kapsamındaki kodu ve kendi özgün lisanslarına tabi önceki katkıları içerir. Koşullar ve geçmiş için [LICENSE](../../LICENSE) ve [LICENSE_HISTORY](../../LICENSE_HISTORY) dosyalarına bakın.
 
 [Kurumsal](https://docs.openwebui.com/enterprise) · [Kariyer](https://careers.openwebui.com/) · [Sponsor olun](https://github.com/sponsors/open-webui)
 

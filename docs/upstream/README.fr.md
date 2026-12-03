@@ -125,7 +125,7 @@ Signalez les vulnérabilités de manière confidentielle via [GitHub Security Ad
 
 #### Licence
 
-Inclut du code sous Open WebUI License, qui impose de conserver l’identité de marque Open WebUI, ainsi que des contributions antérieures sous leurs licences d’origine. Consultez [LICENSE](./LICENSE) et [LICENSE_HISTORY](./LICENSE_HISTORY) pour les conditions et l’historique.
+Inclut du code sous Open WebUI License, qui impose de conserver l’identité de marque Open WebUI, ainsi que des contributions antérieures sous leurs licences d’origine. Consultez [LICENSE](../../LICENSE) et [LICENSE_HISTORY](../../LICENSE_HISTORY) pour les conditions et l’historique.
 
 [Entreprise](https://docs.openwebui.com/enterprise) · [Carrières](https://careers.openwebui.com/) · [Soutenir](https://github.com/sponsors/open-webui)
 

@@ -125,7 +125,7 @@ Báo cáo lỗ hổng một cách riêng tư qua [GitHub Security Advisories](ht
 
 #### Giấy phép
 
-Bao gồm mã theo Open WebUI License, yêu cầu giữ nguyên thương hiệu Open WebUI, và các đóng góp trước đây theo giấy phép gốc tương ứng. Xem [LICENSE](./LICENSE) và [LICENSE_HISTORY](./LICENSE_HISTORY) để biết điều khoản và lịch sử.
+Bao gồm mã theo Open WebUI License, yêu cầu giữ nguyên thương hiệu Open WebUI, và các đóng góp trước đây theo giấy phép gốc tương ứng. Xem [LICENSE](../../LICENSE) và [LICENSE_HISTORY](../../LICENSE_HISTORY) để biết điều khoản và lịch sử.
 
 [Doanh nghiệp](https://docs.openwebui.com/enterprise) · [Tuyển dụng](https://careers.openwebui.com/) · [Tài trợ](https://github.com/sponsors/open-webui)
 

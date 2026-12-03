@@ -125,7 +125,7 @@ Docker Compose、Kubernetes 與其他部署方式請參閱[安裝文件](https:/
 
 #### 授權
 
-包含採用 Open WebUI License 的程式碼，該授權要求保留 Open WebUI 品牌標示；先前的貢獻仍適用各自的原始授權。條款與歷史請參閱 [LICENSE](./LICENSE) 和 [LICENSE_HISTORY](./LICENSE_HISTORY)。
+包含採用 Open WebUI License 的程式碼，該授權要求保留 Open WebUI 品牌標示；先前的貢獻仍適用各自的原始授權。條款與歷史請參閱 [LICENSE](../../LICENSE) 和 [LICENSE_HISTORY](../../LICENSE_HISTORY)。
 
 [企業版](https://docs.openwebui.com/enterprise) · [徵才](https://careers.openwebui.com/) · [贊助](https://github.com/sponsors/open-webui)
 

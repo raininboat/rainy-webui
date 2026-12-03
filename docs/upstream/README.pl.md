@@ -125,7 +125,7 @@ Zgłaszaj luki poufnie przez [GitHub Security Advisories](https://github.com/ope
 
 #### Licencja
 
-Zawiera kod na licencji Open WebUI License, która wymaga zachowania oznaczeń marki Open WebUI, oraz wcześniejsze wkłady na ich oryginalnych licencjach. Warunki i historię znajdziesz w [LICENSE](./LICENSE) i [LICENSE_HISTORY](./LICENSE_HISTORY).
+Zawiera kod na licencji Open WebUI License, która wymaga zachowania oznaczeń marki Open WebUI, oraz wcześniejsze wkłady na ich oryginalnych licencjach. Warunki i historię znajdziesz w [LICENSE](../../LICENSE) i [LICENSE_HISTORY](../../LICENSE_HISTORY).
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Kariera](https://careers.openwebui.com/) · [Wesprzyj](https://github.com/sponsors/open-webui)
 
