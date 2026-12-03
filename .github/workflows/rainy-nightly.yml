@@ -66,13 +66,19 @@ jobs:
           import tomllib
 
           project = tomllib.loads(Path('pyproject.toml').read_text())['project']
+          runtime_packages = ('aiohttp==', 'fastapi==', 'uvicorn[standard]==')
           requirements = [
               item for item in project['dependencies']
-              if item.startswith(('aiohttp==', 'fastapi=='))
+              if item.startswith(runtime_packages)
           ]
-          if len(requirements) != 2:
-              sys.exit('Expected pinned aiohttp and fastapi in pyproject.toml')
-          subprocess.run([sys.executable, '-m', 'pip', 'install', 'build', *requirements], check=True)
+          if len(requirements) != len(runtime_packages):
+              sys.exit('Expected pinned aiohttp, fastapi, and uvicorn in pyproject.toml')
+          locked = tomllib.loads(Path('uv.lock').read_text())['package']
+          typer, = (package['version'] for package in locked if package['name'] == 'typer')
+          subprocess.run(
+              [sys.executable, '-m', 'pip', 'install', 'build', *requirements, f'typer=={typer}'],
+              check=True,
+          )
           PY
           PYTHONPATH=backend python -B -m unittest discover -s test/rainy -v 2>&1 |
             tee "$RUNNER_TEMP/rainy-wheel/TESTS.txt"
