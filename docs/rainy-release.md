@@ -4,6 +4,14 @@ The upstream starting point is Open WebUI v0.13.5,
 `926f826eaef6179c092a936eede6c7363e425975`. Keep local features as separate
 commits on top of upstream so future versions can be merged in Git.
 
+## Upstream synchronization
+
+Fetch from the read-only `upstream` remote and merge the selected upstream tag
+or commit into `dev` with `--no-ff`. Use `Merge upstream Open WebUI <tag-or-sha>`
+as the merge message. Preserve the original upstream commits, including their
+author identities and signatures. Resolve conflicts in the merge commit and
+test the resulting tree before release.
+
 ## Nightly and release branches
 
 | Branch | Role |

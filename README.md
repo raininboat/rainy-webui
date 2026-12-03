@@ -1,23 +1,13 @@
-# Rainy 工作区聊天界面
+# Rainy 研究工作区 / Rainy Research Workspace
 
-本仓库由 Rainy 独立维护，用于自己的研究工作区。源码基于 Open WebUI，来源和通用使用说明见 [Open WebUI 上游仓库](https://github.com/open-webui/open-webui)和[上游文档](https://docs.openwebui.com/)。
+## 中文
 
-## 工作区功能
+本仓库是 Rainy 独立维护的自用衍生版本，基于 [Open WebUI](https://github.com/open-webui/open-webui)。合入的上游更新和本版的构建记录保存在本仓库。[提交记录](https://github.com/raininboat/open-webui/commits/main/) · [构建记录](https://github.com/raininboat/open-webui/actions)
 
-- **Codex 聊天**提供底部状态栏、模型和推理力度选择、Fast 模式，以及原生会话重连。
-- **Zotero 侧栏**可在聊天里浏览文库、预览 PDF，并将引用或选段插入输入框。
-- **聊天附件**私有暂存 24 小时。点「存入收件箱」可把副本放进按新加坡日期归档的收件箱，同名文件自动编号。
+上游代码和历史贡献的版权归各自权利人。源码和二进制制品按各自适用的许可分发，保留原版权和许可声明，并遵守 Open WebUI 的品牌条款。[LICENSE](LICENSE) · [LICENSE_NOTICE](LICENSE_NOTICE) · [LICENSE_HISTORY](LICENSE_HISTORY)
 
-## 构建与发布
+## English
 
-站点由 SSO 网关通过 Unix socket 接入 Open WebUI，通过 Open Terminal 连接工作区。认证配置、Zotero 数据和收件箱由部署环境提供。
+Rainy independently maintains this derivative of [Open WebUI](https://github.com/open-webui/open-webui) for personal use. This repository records upstream updates incorporated here and builds of this version. [Commit history](https://github.com/raininboat/open-webui/commits/main/) · [Build history](https://github.com/raininboat/open-webui/actions)
 
-`dev` 用于开发、隔离测试和 GitHub Actions 候选构建。管理员在本地将候选签名合并到 `main`，以合并提交的 SHA 作为正式版本号。正式 wheel 经校验后部署，发布脚本负责备份和上线健康检查。[发布流程](docs/rainy-release.md)
-
-上游更新从只读的 `upstream` 拉取，在 `dev` 上合入并验证。本版定制随自己的仓库发布。
-
-## 来源与许可
-
-上游原始说明、各语言翻译、横幅和赞助资料保存在[上游资料归档](docs/upstream/README.md)。
-
-本仓库包含受 Open WebUI License 约束的代码及沿用原许可证的历史贡献。许可证条款、品牌要求和历史归属见 [LICENSE](LICENSE)、[LICENSE_NOTICE](LICENSE_NOTICE) 和 [LICENSE_HISTORY](LICENSE_HISTORY)。
+Copyright in upstream code and historical contributions belongs to the respective rights holders. Source and binary distributions retain the original copyright and license notices and follow the applicable licenses and Open WebUI branding terms. [LICENSE](LICENSE) · [LICENSE_NOTICE](LICENSE_NOTICE) · [LICENSE_HISTORY](LICENSE_HISTORY)
