@@ -75,10 +75,10 @@ An administrator can download the artifact in a browser or through GitHub CLI
 using their own credentials, and verify it against the local release SHA.
 
 Keep Zotero data, private test inputs and runtime configuration outside the
-checkout. Before synchronizing, run `python3 scripts/rainy-check-public.py main dev`
-and review changed templates and fixtures for embedded content. Enable the
-same Git history check on native pushes with
-`git config --local core.hooksPath .githooks`. Build publicly from committed
+checkout. On a managed development host, use the GitHub transport documented
+in the local `AGENTS.md` to fetch or publish the exact tested `dev` commit.
+The deployment account runs the outgoing history check. Review changed
+templates and fixtures for embedded content. Build publicly from committed
 source and synthetic fixtures.
 
 The gateway follows the same order. Build its formal bundle using its own
