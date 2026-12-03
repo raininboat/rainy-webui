@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
+from tempfile import TemporaryDirectory
 import time
 from typing import BinaryIO
 import unicodedata
@@ -18,6 +20,7 @@ from uuid import uuid4
 
 
 ROOT = Path.home() / '.local/state/research-webui/chat-attachments'
+EXCHANGE_TOOL = '/usr/local/lib/rainy-sso/rainy-exchange'
 TTL_SECONDS = 24 * 60 * 60
 CHUNK_SIZE = 1024 * 1024
 MANIFEST_LIMIT = 64 * 1024
@@ -43,7 +46,7 @@ class TooLarge(ValueError):
     pass
 
 
-class InvalidDestination(ValueError):
+class InboxUnavailable(RuntimeError):
     pass
 
 
@@ -110,39 +113,17 @@ def _flush(file: BinaryIO) -> None:
     os.fsync(file.fileno())
 
 
-@contextmanager
-def _project_directory(directory: Path, project_root: Path):
-    try:
-        project_root = project_root.resolve(strict=True)
-        directory = directory if directory.is_absolute() else project_root / directory
-        directory = directory.resolve(strict=True)
-        relative = directory.relative_to(project_root)
-        fd = os.open(project_root, DIRECTORY_FLAGS)
-    except (OSError, RuntimeError, ValueError) as exc:
-        raise InvalidDestination('Choose a directory inside the project workspace') from exc
-
-    try:
-        for part in relative.parts:
-            try:
-                child = os.open(part, DIRECTORY_FLAGS, dir_fd=fd)
-            except OSError as exc:
-                raise InvalidDestination('The project directory is unavailable') from exc
-            os.close(fd)
-            fd = child
-        yield directory, fd
-    finally:
-        os.close(fd)
-
-
-def _available_copy_name(name: str, copy_number: int) -> str:
-    if copy_number == 1:
+def _inbox_name(name: str) -> str:
+    # Exchange skips hidden files and reserves space for same-name suffixes.
+    if name.startswith('.'):
+        name = '_' + name
+    limit = 240
+    if len(name.encode()) <= limit:
         return name
-    extension = Path(name).suffix
-    stem = name[: -len(extension)] if extension else name
-    extension = extension.encode()[:64].decode(errors='ignore')
-    suffix = f' ({copy_number}){extension}'
-    stem = stem.encode()[: 255 - len(suffix.encode())].decode(errors='ignore')
-    return stem + suffix
+    stem, extension = os.path.splitext(name)
+    extension = extension.encode()[:64].decode(errors='ignore').rstrip()
+    stem = stem.encode()[: limit - len(extension.encode())].decode(errors='ignore').rstrip()
+    return stem + extension
 
 
 class Store:
@@ -295,29 +276,38 @@ class Store:
                 raise
         return record, source
 
-    def save(self, attachment_id: str, owner: str, machine: str, directory: Path, *, project_root: Path) -> Path:
+    def save_to_inbox(self, attachment_id: str, owner: str, machine: str, exchange_dir: Path) -> Path:
         record, source = self.open_for_read(attachment_id, owner, machine)
-        with source, _project_directory(Path(directory), Path(project_root)) as (destination, destination_fd):
-            if self.contains(destination):
-                raise InvalidDestination('Choose a project directory outside chat attachments')
-            temporary = '.chat-attachment-' + uuid4().hex
-            output = _write_new(temporary, parent=destination_fd)
+        name = _inbox_name(record.name)
+        with source:
             try:
-                with output:
-                    shutil.copyfileobj(source, output, CHUNK_SIZE)
-                    _flush(output)
-                copy_number = 1
-                while True:
-                    name = _available_copy_name(record.name, copy_number)
-                    try:
-                        os.link(temporary, name, src_dir_fd=destination_fd, dst_dir_fd=destination_fd)
-                        break
-                    except FileExistsError:
-                        copy_number += 1
-                os.fsync(destination_fd)
-            finally:
-                os.unlink(temporary, dir_fd=destination_fd)
-        return destination / name
+                # Link the already-authorized file under its intake name. Keeping the link in the
+                # attachment's own directory also scopes interrupted saves to the existing reaper.
+                with TemporaryDirectory(prefix='.inbox-', dir=record.path.parent.parent) as staging:
+                    with _directory(staging) as staging_fd:
+                        os.link(f'/proc/self/fd/{source.fileno()}', name, dst_dir_fd=staging_fd)
+                        self._check_expiration(record)
+                        result = subprocess.run(
+                            [
+                                EXCHANGE_TOOL,
+                                '-exchange-dir',
+                                str(exchange_dir),
+                                'put',
+                                'inbox',
+                                f'/proc/self/fd/{staging_fd}/{name}',
+                            ],
+                            pass_fds=(staging_fd,),
+                            capture_output=True,
+                            text=True,
+                            check=True,
+                        )
+            except (OSError, subprocess.SubprocessError) as exc:
+                self._check_expiration(record)
+                raise InboxUnavailable('Exchange intake failed') from exc
+        destination = Path(result.stdout.removesuffix('\n'))
+        if destination.parent.parent != exchange_dir / 'inbox':
+            raise InboxUnavailable('Exchange returned an unexpected destination')
+        return destination
 
     def cleanup(self) -> int:
         removed = 0

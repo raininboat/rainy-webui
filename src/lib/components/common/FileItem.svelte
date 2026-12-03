@@ -2,7 +2,7 @@
 	import { createEventDispatcher, getContext, onDestroy } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import { toast } from 'svelte-sonner';
-	import { rainyAttachmentUrl, saveRainyAttachment } from '$lib/apis/rainyAttachments';
+	import { rainyAttachmentUrl, saveRainyAttachmentToInbox } from '$lib/apis/rainyAttachments';
 
 	import { formatFileSize, safeLinkUrl } from '$lib/utils';
 	import type { AppLayoutContext } from '$lib/types';
@@ -69,8 +69,8 @@
 		if (savingAttachment || attachmentExpired) return;
 		savingAttachment = true;
 		try {
-			const path = await saveRainyAttachment(localStorage.token, item);
-			toast.success(`已保存至 ${path}`);
+			const { path, name } = await saveRainyAttachmentToInbox(localStorage.token, item);
+			toast.success(`已存入收件箱 · ${name}`);
 			showFileNavPath.set(path);
 		} catch (error) {
 			toast.error(error instanceof Error ? error.message : String(error));
@@ -298,7 +298,7 @@
 			type="button"
 			class="mt-1 px-2 text-xs text-base-700 underline hover:text-base-1000 disabled:opacity-50 dark:text-base-300"
 			disabled={savingAttachment}
-			on:click={saveAttachment}>保存到工作区</button
+			on:click={saveAttachment}>存入收件箱</button
 		>
 	{/if}
 
