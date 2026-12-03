@@ -12,6 +12,11 @@ from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
 
 
+CONNECT_TIMEOUT = 30
+RECONNECT_TIMEOUT = 60
+STABLE_CONNECTION_TIME = 10
+
+
 class MachineTransport:
     def __init__(self, connection, headers, cookies, user_id):
         self.url = get_machine_url(connection)
@@ -70,18 +75,25 @@ class MachineTransport:
         await self.socket.send_str(encoded)
 
     async def _pump(self):
-        disconnected = time.monotonic()
+        reconnect_deadline = time.monotonic() + RECONNECT_TIMEOUT
         try:
             while not self.closed:
+                connected_at = None
                 try:
-                    async with get_machine_client(
-                        self.url,
-                        self.user_id,
-                        service=self.service,
-                        timeout=aiohttp.ClientTimeout(total=None, connect=30),
-                        trust_env=True,
-                        cookies=self.cookies,
-                    ) as client:
+                    timeout = CONNECT_TIMEOUT
+                    if reconnect_deadline is not None:
+                        timeout = min(timeout, reconnect_deadline - time.monotonic())
+                    async with (
+                        asyncio.timeout(timeout) as connect_timer,
+                        get_machine_client(
+                            self.url,
+                            self.user_id,
+                            service=self.service,
+                            timeout=aiohttp.ClientTimeout(total=None, connect=CONNECT_TIMEOUT),
+                            trust_env=True,
+                            cookies=self.cookies,
+                        ) as client,
+                    ):
                         async with client.ws_connect(
                             self.url + f'/agents/sessions/{self.session_id}/connect',
                             headers=self.headers,
@@ -95,12 +107,14 @@ class MachineTransport:
                                 await self._send({'type': 'auth', 'token': token, 'cursor': self.cursor})
                                 for sequence, (data, _) in self.pending.items():
                                     await self._send({'type': 'input', 'sequence': sequence, 'data': data})
+                                connected_at = time.monotonic()
+                                connect_timer.reschedule(None)
                                 self.ready.set()
                             async for message in ws:
                                 if message.type != aiohttp.WSMsgType.TEXT:
                                     raise ConnectionError('Agent socket disconnected')
                                 frame = json.loads(message.data)
-                                disconnected = time.monotonic()
+                                reconnect_deadline = None
                                 if frame['type'] == 'ack':
                                     pending = self.pending.pop(frame['sequence'], None)
                                     if pending:
@@ -120,9 +134,17 @@ class MachineTransport:
                         raise
                     self.ready.clear()
                     self.socket = None
-                    if time.monotonic() - disconnected > 60:
+                    now = time.monotonic()
+                    # A healthy but idle socket may carry no agent frames. Brief
+                    # rejected handshakes must still spend the same retry budget.
+                    if reconnect_deadline is None or (
+                        connected_at is not None and now - connected_at >= STABLE_CONNECTION_TIME
+                    ):
+                        reconnect_deadline = now + RECONNECT_TIMEOUT
+                    remaining = reconnect_deadline - now
+                    if remaining <= 0:
                         raise ConnectionError('Agent environment disconnected. Reconnect before continuing this chat.')
-                    await asyncio.sleep(1)
+                    await asyncio.sleep(min(1, remaining))
         except asyncio.CancelledError:
             raise
         except Exception as exc:

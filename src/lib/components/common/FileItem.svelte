@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { createEventDispatcher, getContext } from 'svelte';
+	import { createEventDispatcher, getContext, onDestroy } from 'svelte';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
+	import { toast } from 'svelte-sonner';
+	import { rainyAttachmentUrl, saveRainyAttachment } from '$lib/apis/rainyAttachments';
 
 	import { formatFileSize, safeLinkUrl } from '$lib/utils';
 	import type { AppLayoutContext } from '$lib/types';
@@ -43,6 +45,39 @@
 	import ChatBubble from '../icons/ChatBubble.svelte';
 	import Folder from '../icons/Folder.svelte';
 	let showModal = false;
+	let savingAttachment = false;
+	let attachmentExpired = false;
+	let attachmentTimer: ReturnType<typeof setTimeout> | undefined;
+	let displayName: string;
+
+	$: watchAttachment(item?.attachment_id ? item.expires_at : null);
+	$: displayName = attachmentExpired ? `已过期 · ${decodeString(name)}` : decodeString(name);
+	onDestroy(() => clearTimeout(attachmentTimer));
+
+	function watchAttachment(expiresAt: number | null) {
+		clearTimeout(attachmentTimer);
+		attachmentExpired = expiresAt != null && Date.now() >= expiresAt * 1000;
+		if (expiresAt != null && !attachmentExpired) {
+			attachmentTimer = setTimeout(
+				() => watchAttachment(expiresAt),
+				expiresAt * 1000 - Date.now() + 50
+			);
+		}
+	}
+
+	const saveAttachment = async () => {
+		if (savingAttachment || attachmentExpired) return;
+		savingAttachment = true;
+		try {
+			const path = await saveRainyAttachment(localStorage.token, item);
+			toast.success(`已保存至 ${path}`);
+			showFileNavPath.set(path);
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : String(error));
+		} finally {
+			savingAttachment = false;
+		}
+	};
 
 	// Where there are no chat tabs to browse it in
 	const canOpenKnowledge = () =>
@@ -99,6 +134,12 @@
 			: 'gap-1 rounded-2xl p-1.5'} text-left"
 		type="button"
 		on:click={async () => {
+			if (item?.attachment_id) {
+				if (attachmentExpired) toast.error('附件已过期，请重新上传。');
+				else window.open(rainyAttachmentUrl(item, 'content'), '_blank', 'noopener,noreferrer');
+				return;
+			}
+
 			const filesystemPath =
 				item?.type === 'filesystem' ? (item.path ?? item.url ?? item.id) : null;
 
@@ -132,7 +173,14 @@
 			dispatch('click');
 		}}
 	>
-		{#if !small}
+		{#if item?.attachment_id && !attachmentExpired && ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(item.content_type)}
+			<img
+				alt=""
+				class="size-8 shrink-0 rounded object-cover"
+				loading="lazy"
+				src={rainyAttachmentUrl(item, 'content')}
+			/>
+		{:else if !small}
 			<div
 				class="size-10 shrink-0 flex justify-center items-center bg-base-1000/20 dark:bg-base-0/10 text-white rounded-xl"
 			>
@@ -193,7 +241,7 @@
 		{#if !small}
 			<div class="flex flex-col justify-center -space-y-0.5 px-2.5 w-full">
 				<div class=" dark:text-base-100 text-sm font-normal line-clamp-1 mb-1">
-					{decodeString(name)}
+					{displayName}
 				</div>
 
 				<div
@@ -219,13 +267,13 @@
 			</div>
 		{:else}
 			<Tooltip
-				content={decodeString(name)}
+				content={displayName}
 				className="flex min-w-0 flex-1 overflow-hidden"
 				placement="top-start"
 			>
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
-						<div class="min-w-0 flex-1 truncate pr-1 font-normal">{decodeString(name)}</div>
+						<div class="min-w-0 flex-1 truncate pr-1 font-normal">{displayName}</div>
 						{#if size}
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{formatFileSize(size)}
@@ -244,6 +292,15 @@
 			</Tooltip>
 		{/if}
 	</button>
+
+	{#if item?.attachment_id && !attachmentExpired}
+		<button
+			type="button"
+			class="mt-1 px-2 text-xs text-base-700 underline hover:text-base-1000 disabled:opacity-50 dark:text-base-300"
+			disabled={savingAttachment}
+			on:click={saveAttachment}>保存到工作区</button
+		>
+	{/if}
 
 	{#if dismissible}
 		<div class=" absolute -top-[3px] -right-[3px] flex">

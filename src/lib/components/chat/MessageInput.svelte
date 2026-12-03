@@ -136,6 +136,11 @@
 	import StatusDetails from './StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
+	import {
+		RAINY_ATTACHMENT_MACHINE,
+		stageRainyAttachment,
+		usesRainyAttachments
+	} from '$lib/apis/rainyAttachments';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
@@ -197,6 +202,7 @@
 
 	let selectedModelIds = [];
 	$: selectedModelIds = atSelectedModel !== undefined ? [atSelectedModel.id] : selectedModels;
+	$: rainyUploads = usesRainyAttachments($temporary, selectedModels, $selectedMachineId);
 	$: hasChatVariables = selectedModelIds.some(
 		(modelId) =>
 			(($models ?? []).find((model) => model.id === modelId)?.info?.meta?.chat_variables_schema
@@ -786,6 +792,7 @@
 	let chatInputContainerElement;
 	let chatInputElement: RichTextInput;
 	let modelSelector;
+	let composerModelControls: ModelControls;
 
 	let filesInputElement;
 	let commandsElement;
@@ -1053,6 +1060,36 @@
 		fileItem.error = '';
 		files = files;
 		try {
+			if (fileItem.rainy_staging) {
+				const attachment = await stageRainyAttachment(localStorage.token, fileItem.file);
+				const currentDirectory =
+					machineContext?.machineId === RAINY_ATTACHMENT_MACHINE
+						? machineContext.currentDirectory
+						: null;
+				const projectRoot = attachment.project_root;
+				const projectDirectory =
+					projectRoot &&
+					(currentDirectory === projectRoot || currentDirectory?.startsWith(projectRoot + '/'))
+						? currentDirectory
+						: null;
+				Object.assign(fileItem, {
+					status: 'uploaded',
+					session_id: null,
+					id: attachment.id,
+					attachment_id: attachment.id,
+					name: attachment.name,
+					size: attachment.size,
+					path: attachment.path,
+					url: attachment.path,
+					content_type: attachment.content_type || fileItem.file.type || 'application/octet-stream',
+					expires_at: attachment.expires_at,
+					project_directory: projectDirectory,
+					file: ''
+				});
+				delete fileItem.rainy_staging;
+				return true;
+			}
+
 			const server = getFilesystemUploadMachine(machineIdOf(fileItem));
 			const machine = server
 				? resolveMachineTarget(machineIdOf(fileItem), $machines ?? [], localStorage.token, {
@@ -1155,7 +1192,13 @@
 			return null;
 		}
 
-		const filesystemUploadMachine = getFilesystemUploadMachine();
+		const filesystemUploadMachine = rainyUploads
+			? getFilesystemUploadMachine(RAINY_ATTACHMENT_MACHINE)
+			: getFilesystemUploadMachine();
+		if (rainyUploads && !filesystemUploadMachine) {
+			toast.error('Rainy 工作区暂不可用，附件未上传。');
+			return null;
+		}
 
 		if (!filesystemUploadMachine && fileUploadCapableModels.length !== selectedModelIds.length) {
 			toast.error($i18n.t('Model(s) do not support file upload'));
@@ -1190,9 +1233,10 @@
 		if (filesystemUploadMachine) {
 			fileItem.type = 'filesystem';
 			fileItem.file = file;
-			fileItem.machine_id = $selectedMachineId;
+			fileItem.machine_id = filesystemUploadMachine.id;
 			fileItem.session_id = chatId || null;
-			if (!chatId && filesystemUploadMachine.scope === 'chat') {
+			if (rainyUploads) fileItem.rainy_staging = true;
+			if (!rainyUploads && !chatId && filesystemUploadMachine.scope === 'chat') {
 				fileItem.status = 'pending';
 				files = files;
 				return;
@@ -1329,6 +1373,10 @@
 				return;
 			}
 
+			if (rainyUploads) {
+				await uploadFileHandler(file, false);
+				return;
+			}
 			file = await normalizeImageFile(file);
 			if (isRasterImageContentType(file['type']) || isHeicImage(file)) {
 				if (visionCapableModels.length === 0) {
@@ -1789,7 +1837,7 @@
 						showTabs.set('chat');
 					},
 					onFork: forkHandler,
-					onModel: () => modelSelector?.open(),
+					onModel: () => composerModelControls?.openModel(),
 					onCompare: openComparison,
 					onSettings: () => showSettings.set(true),
 					onTemporary: temporaryHandler,
@@ -2003,6 +2051,7 @@
 
 <InputModal
 	bind:show={showInputModal}
+	uploadAttachments={rainyUploads ? inputFilesHandler : null}
 	oninput={handleTypingInput}
 	bind:value={prompt}
 	bind:inputContent
@@ -2283,7 +2332,7 @@
 									dir={$settings?.chatDirection ?? 'auto'}
 								>
 									{#each files as file, fileIdx}
-										{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
+										{#if !file.attachment_id && (file.type === 'image' || isRasterImageContentType(file?.content_type))}
 											{@const fileUrl =
 												file.url.startsWith('data') || file.url.startsWith('http')
 													? file.url
@@ -2417,6 +2466,7 @@
 													json={true}
 													richText={$settings?.richTextInput ?? true}
 													messageInput={true}
+													uploadAttachments={rainyUploads ? inputFilesHandler : null}
 													{autofocus}
 													followUpSuggestion={!generating &&
 													history?.messages?.[history?.currentId]?.role === 'assistant' &&
@@ -3016,21 +3066,31 @@
 								</div>
 
 								<div class="self-end flex space-x-1 mr-1 min-w-0 gap-[0.03125rem]">
-									{#if $models !== null}
-										<div class="flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]">
-											<ModelSelector
-												bind:this={modelSelector}
-												multipleEnabled={multipleModels}
-												bind:selectedModels
-												{onModelSelect}
-												showSetDefault={!history?.currentId}
-												placement="auto"
-												align="end"
-												triggerClassName="items-center gap-1.5 rounded-lg pl-2 pr-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
-											/>
-										</div>
-									{/if}
+									{#snippet composerModelPicker(inPanel: boolean)}
+										{#if $models !== null}
+											<div
+												class={inPanel
+													? 'flex min-w-0 max-w-full items-center'
+													: 'flex min-w-0 max-w-[10rem] items-center sm:max-w-[13rem]'}
+											>
+												<ModelSelector
+													bind:this={modelSelector}
+													multipleEnabled={multipleModels}
+													bind:selectedModels
+													{onModelSelect}
+													showSetDefault={!history?.currentId}
+													placement="auto"
+													align={inPanel ? 'start' : 'end'}
+													className={inPanel ? 'w-[20rem] rainy-effort-model-menu' : undefined}
+													triggerClassName="items-center gap-1.5 rounded-lg pl-2 pr-1.5 py-1 text-[0.8125rem] font-normal text-base-600 transition-colors duration-100 hover:bg-base-50/40 hover:text-base-700 dark:text-base-300 dark:hover:bg-base-800/40 dark:hover:text-base-200"
+												/>
+											</div>
+										{/if}
+									{/snippet}
 									<ModelControls
+										bind:this={composerModelControls}
+										modelPicker={composerModelPicker}
+										openModelPicker={() => modelSelector?.open()}
 										selectedModels={selectedModelIds}
 										bind:chatFiles
 										bind:params

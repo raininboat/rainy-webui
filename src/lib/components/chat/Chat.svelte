@@ -5097,7 +5097,9 @@
 			if (model) {
 				const hasImages = createMessagesList(_history, parentId).some((message) =>
 					message.files?.some(
-						(file) => file.type === 'image' || isRasterImageContentType(file?.content_type)
+						(file) =>
+							!file.attachment_id &&
+							(file.type === 'image' || isRasterImageContentType(file?.content_type))
 					)
 				);
 
@@ -5305,7 +5307,9 @@
 			messages = messages
 				.map((message) => {
 					const imageFiles = (message?.files ?? []).filter(
-						(file) => file.type === 'image' || isRasterImageContentType(file?.content_type)
+						(file) =>
+							!file.attachment_id &&
+							(file.type === 'image' || isRasterImageContentType(file?.content_type))
 					);
 
 					if (message.output && message.role === 'assistant') {
@@ -5522,7 +5526,7 @@
 								...pendingQueue.map((entry) => ({
 									...entry,
 									files: entry.files.map((file) =>
-										file.type === 'filesystem' && file.session_id == null
+										file.type === 'filesystem' && !file.attachment_id && file.session_id == null
 											? { ...file, session_id: res.chat_id }
 											: file
 									)
@@ -5532,10 +5536,10 @@
 						};
 					});
 					for (const file of userMessage?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
+						if (file.type === 'filesystem' && !file.attachment_id && file.session_id == null)
 							file.session_id = res.chat_id;
 					for (const file of history.messages[userMessage.id]?.files ?? [])
-						if (file.type === 'filesystem' && file.session_id == null)
+						if (file.type === 'filesystem' && !file.attachment_id && file.session_id == null)
 							file.session_id = res.chat_id;
 					await chatId.set(res.chat_id);
 					if (!$temporaryChat && !embedded) {

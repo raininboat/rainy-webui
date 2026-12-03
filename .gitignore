@@ -316,3 +316,35 @@ cypress/screenshots
 # Local temporary fixtures and screenshots
 /tmp/
 /artifacts/
+
+# Rainy runtime data and private test inputs
+/.private/
+/test/rainy/private/
+/zotero-assets/
+**/rainy_zotero_library/data/
+**/rainy_zotero_library/queries.json
+**/rainy_zotero_library/*catalog*.json*
+**/rainy_zotero_library/*.json.gz
+**/rainy_zotero_library/*.html.gz
+**/chat-attachments/
+**/oss-exchange/
+**/.zotero/
+**/Zotero/storage/
+**/Zotero/*.sqlite*
+*.npy
+*.npz
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx
+*.bundle
+/test/rainy/**/*.pdf
+/test/rainy/**/*.png
+/test/rainy/**/*.zip

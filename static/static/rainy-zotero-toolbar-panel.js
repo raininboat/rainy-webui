@@ -1,0 +1,1 @@
+../../backend/open_webui/static/rainy-zotero-toolbar-panel.js

@@ -1,0 +1,1816 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Zotero · 我的文库</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f5,#161817);--surface:light-dark(#fff,#1c1f1d);--ink:light-dark(#17251e,#eef1ee);--muted:light-dark(#53635a,#b0bcb4);--line:light-dark(#dbe1db,#374139);--accent:light-dark(#215b42,#b1dcc1);--wash:light-dark(#e6efe8,#2b3b31);--hover:light-dark(#f0f3ee,#292f2b);--on:light-dark(#fff,#183225);font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0}h1,h2,h3,p,ul{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.45}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button{background:transparent;border:0}input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0}button:hover:not(:disabled){background:var(--hover)}[hidden]{display:none!important}
+.app{height:100dvh;min-height:350px;display:flex;flex-direction:column}.mast{display:flex;align-items:center;gap:11px;height:48px;flex:none;padding:0 22px;border-bottom:1px solid var(--line);background:var(--surface)}.brand{font-size:15px;font-weight:680;letter-spacing:-.02em}.slash{color:var(--line)}.caption,.counter{color:var(--muted);font-size:12px}.caption:last-child{margin-left:auto}
+main{flex:1;min-height:0;display:grid;--split-size:12px;grid-template-columns:minmax(0,1fr) var(--split-size) var(--sidebar-width,clamp(410px,44vw,580px))}
+.workspace-divider{position:relative;display:grid;place-items:center;min-width:0;cursor:col-resize;touch-action:none;user-select:none;background:linear-gradient(to right,var(--bg) 50%,var(--surface) 50%)}
+.workspace-divider::before{content:"";position:absolute;inset-block:0;inset-inline-start:50%;width:1px;background:var(--line)}
+.workspace-divider::after{content:"";position:relative;width:3px;height:34px;border-radius:3px;background:var(--muted);opacity:.55}
+.workspace-divider:hover::before,.workspace-divider:focus-visible::before,.is-resizing .workspace-divider::before,.workspace-divider:hover::after,.workspace-divider:focus-visible::after,.is-resizing .workspace-divider::after{background:var(--accent);opacity:1}
+.workspace-divider:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+main.is-resizing,main.is-resizing *{cursor:col-resize!important;user-select:none}
+@media(min-width:760px){#zotero-panel{border-inline-start:0}}
+@media(min-width:760px) and (pointer:coarse){main{--split-size:24px}}
+@media(max-width:759px){.workspace-divider{display:none}}
+.chat{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:auto;padding:24px clamp(20px,4vw,70px)}.compose{width:min(550px,100%)}.compose h1{font-size:clamp(21px,2.5vw,31px);font-weight:640;letter-spacing:-.045em;margin-bottom:14px}.draftbox{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:14px 16px}.draftbox textarea{border:0;resize:vertical;width:100%;background:transparent;padding:3px 0;min-height:82px;line-height:1.65}.draftbox textarea:focus-visible{outline-offset:0}.draftbar{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:8px}.draftbar button,.small-btn{padding:4px 8px;border-radius:6px}.draft-list{display:grid;gap:5px;max-height:30vh;overflow:auto}.draft-list:not(:empty){margin-bottom:10px}.draft-item{display:flex;align-items:center;gap:5px;border-radius:7px;background:var(--wash);padding:4px 8px}.draft-item .name{flex:1;text-align:start;overflow-wrap:anywhere}.draft-item small{display:block;color:var(--muted)}
+.panel{background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}.panel-head{display:flex;align-items:center;justify-content:space-between;padding:8px 15px;border-bottom:1px solid var(--line);gap:9px;min-height:46px}.panel-head strong{display:flex;align-items:center;gap:9px;font-size:16px;letter-spacing:-.025em}.z-mark{font:700 15px/23px Georgia,serif;text-align:center;background:var(--wash);color:var(--accent);width:25px;height:25px;border-radius:6px}.minor{color:var(--muted)}.toolbar{display:flex;align-items:center;gap:6px}.textbutton,.softbutton,.primary{border-radius:7px;padding:6px 10px;min-height:32px}.softbutton{border:1px solid var(--line);background:var(--surface)}.textbutton{color:var(--muted)}button[aria-expanded=true].textbutton,.softbutton.active{background:var(--wash);color:var(--accent)}.primary{background:var(--accent);color:var(--on);font-weight:600;white-space:nowrap}.primary:hover:not(:disabled){background:var(--accent);filter:brightness(.96)}
+.tree{flex:none;max-height:min(25dvh,210px);overflow:auto;border-bottom:1px solid var(--line);padding:6px 13px;background:var(--bg);scrollbar-width:thin}.tree ul{padding:0;list-style:none}.tree ul ul{margin-left:11px;padding-left:7px;border-left:1px solid var(--line)}.tree-row{display:grid;grid-template-columns:23px minmax(0,1fr);align-items:center;border-radius:5px}.tree-row:has([aria-current=true]){background:var(--wash);color:var(--accent)}.tree-row button{height:auto;min-height:28px;line-height:1.35;border-radius:5px}.tree .node{min-width:0}.tree .tree-bulk{grid-column:3}.tree li{min-width:0}.node{grid-column:2;display:flex;align-items:center;gap:8px;min-width:0;text-align:start;font-size:13px;padding:3px}.node span{overflow-wrap:anywhere}.node .counter{margin-left:auto;padding-inline:5px;font-variant-numeric:tabular-nums}.folder{width:13px;height:10px;border:1.2px solid currentColor;border-radius:2px;position:relative;flex:none}.folder:before{content:"";position:absolute;top:-4px;left:0;width:5px;height:3px;border:1px solid currentColor;border-bottom:0;border-radius:2px 2px 0 0}.chevron{display:inline-block;width:6px;height:6px;border-right:1.3px solid currentColor;border-bottom:1.3px solid currentColor;transform:rotate(-45deg);vertical-align:middle}.toggle[aria-expanded=true] .chevron{transform:rotate(45deg)}
+.library{flex:1;min-height:0;display:flex;flex-direction:column}.controls{padding:10px 16px 8px;flex:none;border-bottom:1px solid var(--line)}.scope-title{display:flex;gap:8px;align-items:baseline;justify-content:space-between}.scope-title h2{font-size:18px;line-height:1.3;overflow-wrap:anywhere}.scope-title span{white-space:nowrap}.breadcrumb{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:2px}.search-row{display:flex;gap:6px;margin:8px 0}.search-row input,.tagbox input{width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:6px 9px}.search-row input{flex:1}.control-row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}.control-row label{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}select{border:0;background:var(--surface);font-size:12px}.chips{display:flex;flex-wrap:wrap;gap:3px}.chips:not(:empty){margin-top:7px}.chip{border:1px solid var(--line);border-radius:20px;padding:2px 8px;background:var(--wash);font-size:12px}
+.tagbox{margin:0 16px 6px;padding:7px 0;border-bottom:1px solid var(--line);min-height:0;flex:0 1 auto}.tag-options{display:flex;gap:4px;flex-wrap:wrap;align-content:flex-start;max-height:100px;overflow:auto;margin-top:6px}.tag-options button{border:1px solid var(--line);border-radius:14px;font-size:12px;padding:2px 8px}.tag-options [aria-pressed=true]{background:var(--wash);color:var(--accent)}
+.result-scroll{min-height:0;overflow:auto;flex:1;scrollbar-width:thin;overscroll-behavior:contain}.rows{list-style:none;padding:0 14px}.row{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:stretch;gap:4px;border-bottom:1px solid var(--line);padding:4px 0}.row:has(input:checked){background:var(--wash)}.pick{display:flex;align-items:flex-start;justify-content:center;padding-top:10px;cursor:pointer}.open-record{display:grid;grid-template-columns:minmax(0,1fr) 14px;gap:4px 6px;align-content:start;justify-content:stretch;align-items:start;text-align:start;padding:6px 3px 6px 0;border-radius:6px;overflow-wrap:anywhere}.paper-title{font-weight:580;line-height:1.42}.paper-byline{grid-column:1;grid-row:2;color:var(--muted);font-size:12px;line-height:1.4}.open-record .chevron{grid-column:2;grid-row:1;margin-top:7px;color:var(--muted)}.nothing{padding:20px 4px;color:var(--muted)}.pager{display:flex;align-items:center;justify-content:space-between;gap:5px;border-top:1px solid var(--line);padding:4px 12px;flex:none;font-size:12px}.pager button{min-height:28px;padding:3px 7px;border-radius:5px}
+.record-pane{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}.foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 15px;border-top:1px solid var(--line);background:var(--surface)}.pick-status{min-width:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px}.pick-status label{display:flex;align-items:center;gap:5px}.mobile-draft{display:none}.live{font-size:12px;color:var(--muted)}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:759px){.mast{height:42px;padding-inline:12px}.mast .caption:last-child{font-size:11px}main,main.wide{display:flex}.panel{flex:1;border:0}.chat{display:none}.mobile-draft{display:inline-block}.wide-toggle{display:none}main.show-draft .panel{display:none}main.show-draft .chat{display:flex;flex:1;padding:20px}.chat .mobile-draft{align-self:flex-start}.chat .compose{margin:auto 0}.tree{max-height:21dvh}.controls{padding:8px 12px}.rows{padding-inline:10px}.foot{padding-inline:10px}}
+@media(max-height:550px){.tree{max-height:16dvh}.mast{height:34px}.controls{padding-block:4px}.search-row{margin-block:4px}}
+@media(pointer:coarse){.node,.toggle,.softbutton,.textbutton,.pager button,.primary{min-height:40px}.tree-row{grid-template-columns:36px 1fr}.search-row input,.tagbox input,.draftbox textarea{font-size:16px}.row{grid-template-columns:36px minmax(0,1fr)}}
+.tree-root-row{position:sticky;top:0;z-index:1;grid-template-columns:23px minmax(0,1fr) auto;background:var(--bg)}
+.tree-bulk{padding-inline:9px;color:var(--accent);font-size:12px;white-space:nowrap}
+@media(pointer:coarse){.tree-root-row{grid-template-columns:36px minmax(0,1fr) auto}.tree-root-row .tree-bulk{min-height:40px}}
+.zr-record {
+  --zr-toolbar-height: 40px;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.zr-record *, .zr-record *::before, .zr-record *::after { box-sizing: border-box; }
+.zr-record [hidden] { display: none !important; }
+.zr-record button, .zr-record input { color: inherit; font: inherit; }
+.zr-record button, .zr-record summary, .zr-note-choice { cursor: pointer; }
+.zr-record h2, .zr-record h3, .zr-record p, .zr-record ul, .zr-record dl, .zr-record dd { margin: 0; }
+.zr-record button:focus-visible, .zr-record summary:focus-visible, .zr-record input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.zr-toolbar {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--zr-toolbar-height);
+  padding: 1px 17px 1px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.zr-toolbar .zr-back {
+  display: inline-block;
+  align-self: stretch;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  text-align: start;
+}
+.zr-back:hover, .zr-breadcrumb:hover, .zr-text-action:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.zr-type { margin-inline-end: auto; color: var(--muted); font-size: 12px; }
+.zr-next-group { display: inline-flex; flex: none; gap: 2px; align-items: center; }
+.zr-position { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zr-next-group .zr-step { border: 0; background: transparent; color: var(--ink); font-size: 17px; line-height: 1; min-height: 30px; min-width: 28px; padding: 0 4px; border-radius: 5px; }
+.zr-next-group .zr-step:hover:enabled { background: var(--wash); }
+.zr-next-group .zr-step:disabled { color: var(--muted); opacity: .38; cursor: default; }
+.zr-summary { padding: 16px 18px 13px; }
+.zr-record .zr-title {
+  color: var(--ink);
+  font-size: clamp(18px,1.7vw,23px);
+  font-weight: 610;
+  letter-spacing: -.022em;
+  line-height: 1.28;
+  text-wrap: pretty;
+}
+.zr-record .zr-byline { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.zr-tabs {
+  position: sticky;
+  z-index: 2;
+  top: var(--zr-toolbar-height);
+  display: flex;
+  padding: 0 12px;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+.zr-tabs .zr-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 41px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.zr-tabs .zr-tab[aria-selected="true"] { color: var(--accent); }
+.zr-tabs .zr-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 7px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+.zr-tab-count, .zr-count { color: var(--muted); font-size: 12px; font-weight: 450; font-variant-numeric: tabular-nums; }
+.zr-body { min-width: 0; padding: 14px 18px 20px; }
+.zr-abstract, .zr-note-text { line-height: 1.68; }
+.zr-abstract + .zr-translation { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.zr-abstract p, .zr-note-text p { white-space: pre-wrap; }
+.zr-abstract p + p, .zr-note-text p + p { margin-top: .7em; }
+.zr-section + .zr-section { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 13px; }
+.zr-section { scroll-margin-top: calc(var(--zr-toolbar-height) + 87px); }
+.zr-jump-bar { position:sticky; top:calc(var(--zr-toolbar-height) + 42px); z-index:1; background:var(--surface); padding:4px 0 7px; margin:-8px 0 8px; border-bottom:1px solid var(--line); }
+.zr-jump { color:var(--muted); font:inherit; font-size:12px; border:0; background:var(--surface); padding:3px 0; }
+.zr-record .zr-section-title { display: flex; align-items: baseline; gap: 7px; margin-bottom: 9px; font-size: 14px; font-weight: 650; }
+.zr-fields, .zr-names, .zr-body, .zr-field > * { min-width: 0; }
+.zr-field { display: grid; grid-template-columns: minmax(64px,22%) minmax(0,1fr); gap: 10px; padding: 4px 0; font-size: 13px; line-height: 1.55; align-items: baseline; }
+.zr-field dt, .zr-role { color: var(--muted); }
+.zr-field dd { white-space: pre-wrap; }
+.zr-entry-link { color:var(--accent); text-underline-offset:.16em; }
+.zr-field dd, .zr-field .zr-key, .zr-note-text, .zr-related, .zr-file-meta { overflow-wrap: anywhere; }
+.zr-key { font-variant-numeric: tabular-nums; }
+.zr-names ul { padding: 0; list-style: none; }
+.zr-names li { display: inline; }
+.zr-names li:not([hidden]) ~ li:not([hidden])::before { content: " · "; color: var(--muted); }
+.zr-record .zr-text-action, .zr-record .zr-breadcrumb { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 13px; text-align: start; }
+.zr-record .zr-text-action { margin-top: 4px; min-height: 26px; }
+.zr-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.zr-record .zr-chip { border: 1px solid var(--line); border-radius: 16px; background: transparent; color: var(--ink); font-size: 12px; padding: 3px 9px; text-align: start; }
+.zr-record .zr-chip:hover { background: var(--wash); }
+.zr-link-list { padding: 0; list-style: none; }
+.zr-link-list li + li { margin-top: 5px; }
+.zr-related, .zr-file-meta, .zr-empty { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.zr-note { position: relative; border-bottom: 1px solid var(--line); padding: 7px 0; }
+.zr-note:first-child { padding-top: 0; }
+.zr-note details { min-width: 0; }
+.zr-note-title { min-height: 36px; padding: 7px 65px 7px 0; color: var(--ink); font-weight: 550; font-size: 14px; line-height: 1.5; }
+.zr-note-title::marker { color: var(--muted); }
+.zr-note-choice { position: absolute; inset-inline-end: 0; top: 7px; min-height: 35px; display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.zr-note:first-child .zr-note-choice { top: 0; }
+.zr-note-choice input { accent-color: var(--accent); margin: 0; }
+.zr-note-text { padding: 6px 0 12px; font-size: 14px; }
+.zr-note .zr-short-note { min-height: 36px; padding: 7px 64px 7px 0; }
+.zr-file { padding: 8px 0 11px; border-bottom: 1px solid var(--line); }
+.zr-file:first-child { padding-top: 0; }
+.zr-record .zr-file-name { font-size: 14px; font-weight: 550; }
+.zr-record .zr-file-meta { margin-top: 3px; }
+.zr-file-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+.zr-file-actions:empty { display:none; }
+.zr-file-preview, .zr-record .zr-file-fetch { display:inline-flex; align-items:center; min-height:34px; padding:5px 12px; border:1px solid var(--line); border-radius:7px; background:var(--wash); color:var(--accent); font-size:13px; font-weight:550; text-decoration:none; }
+.zr-record .zr-file-status { margin-top:5px; font-size:12px; color:var(--muted); }
+@media (max-width: 430px) {
+  .zr-toolbar { padding-inline: 6px; gap: 4px; }
+  .zr-summary, .zr-body { padding-inline: 13px; }
+  .zr-tabs { padding-inline: 6px; }
+  .zr-tabs .zr-tab { padding-inline: 8px; }
+}
+@media (pointer: coarse) {
+  .zr-record { --zr-toolbar-height: 45px; }
+  .zr-tabs .zr-tab, .zr-note-title, .zr-note-choice, .zr-record .zr-text-action, .zr-record .zr-breadcrumb, .zr-record .zr-chip { min-height: 44px; }
+  .zr-next-group .zr-step { min-width: 44px; min-height: 44px; }
+}
+
+.zp-view {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  color: var(--ink);
+}
+.zp-view [hidden] { display:none!important; }
+.zp-form {
+  flex: none;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.zp-scope {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+.zp-scope-label, .zp-hit-meta, .zp-search-text, .zp-coverage {
+  color: var(--muted);
+  font-size: 12px;
+}
+.zp-scope-label { flex:none; }
+.zp-scope-name { overflow-wrap:anywhere; font-size:13px; font-weight:550; }
+.zp-entry { display:flex; align-items:stretch; gap:6px; }
+.zp-entry .zp-input {
+  flex:1;
+  min-width:0;
+  resize:vertical;
+  min-height:50px;
+  max-height:100px;
+  padding:6px 8px;
+  line-height:1.45;
+  border:1px solid var(--line);
+  border-radius:7px;
+  color:var(--ink);
+  background:var(--surface);
+}
+.zp-submit, .zp-retry {
+  align-self:flex-end;
+  min-height:34px;
+  padding:5px 9px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  color:var(--ink);
+  background:var(--surface);
+}
+.zp-submit { white-space:nowrap; }
+.zp-examples { display:flex; flex-wrap:wrap; gap:3px 6px; align-items:baseline; margin-top:6px; max-height:84px; overflow:auto; }
+.zp-example { min-width:0; max-width:100%; border-radius:5px; padding:2px 5px; color:var(--accent); font-size:12px; text-align:start; overflow-wrap:anywhere; }
+.zp-example:hover { text-decoration:underline; text-underline-offset:3px; }
+.zp-results {
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  padding:0 15px;
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+}
+.zp-message:not([hidden]) {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:2px 8px;
+  margin:10px 0 4px;
+}
+.zp-result-info { font-weight:580; font-size:13px; }
+.zp-search-text { overflow-wrap:anywhere; }
+.zp-coverage { margin:4px 0 8px; overflow-wrap:anywhere; line-height:1.5; }
+.zp-list { margin:0; padding:0; list-style:none; }
+.zp-hit {
+  min-width:0;
+  border-top:1px solid var(--line);
+  padding:10px 3px 12px;
+}
+.zp-hit:first-child { margin-top:8px; }
+.zp-hit.zp-selected { background:var(--wash); }
+.zp-hit-head { display:grid; grid-template-columns:22px minmax(0,1fr); align-items:start; gap:6px; }
+.zp-pick { display:flex; min-height:28px; justify-content:center; padding-top:3px; cursor:pointer; }
+.zp-hit-info { min-width:0; }
+.zp-paper {
+  display:block;
+  min-width:0;
+  max-width:100%;
+  padding:0;
+  text-align:start;
+  font-weight:590;
+  line-height:1.45;
+  color:var(--ink);
+  background:transparent;
+  overflow-wrap:anywhere;
+}
+.zp-paper:hover, .zp-expand:hover { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.zp-hit-meta { margin-top:3px; font-variant-numeric:tabular-nums; }
+.zp-passage { margin-top:5px; margin-inline-start:28px; min-width:0; }
+.zp-quotation {
+  margin:0;
+  border-inline-start:2px solid var(--line);
+  padding-inline-start:10px;
+  line-height:1.62;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+.zp-expand { display:inline-block; margin-top:4px; min-height:28px; padding:2px 3px; color:var(--accent); font-size:12px; }
+@media (max-width:430px) {
+  .zp-form {padding-inline:10px;}
+  .zp-results {padding-inline:10px;}
+}
+@media (max-height:550px) {
+  .zp-form {padding-block:5px;}
+  .zp-scope {margin-bottom:3px;}
+  .zp-entry .zp-input {min-height:38px;max-height:64px;}
+}
+@media (pointer:coarse) {
+  .zp-entry .zp-input {font-size:16px;}
+  .zp-submit, .zp-retry, .zp-expand, .zp-pick {min-height:44px;}
+  .zp-example {min-height:36px;}
+  .zp-hit-head {grid-template-columns:36px minmax(0,1fr);gap:4px;}
+  .zp-passage {margin-inline-start:40px;}
+  .zp-pick {padding-top:4px;}
+}
+.zp-page-link { color:var(--accent); text-underline-offset:.18em; }
+
+.search-modes{display:flex;gap:3px;flex:none;padding:5px 13px;border-bottom:1px solid var(--line)}
+.search-modes button{font-size:13px;padding:5px 12px;border-radius:6px;color:var(--muted)}
+.search-modes [aria-pressed="true"]{background:var(--wash);color:var(--accent);font-weight:600}
+.quote-card{padding:7px 9px;background:var(--wash);border-radius:7px;overflow-wrap:anywhere}
+.quote-head{display:flex;align-items:baseline;gap:6px}.quote-head button:first-child{flex:1;text-align:start}
+.quote-card summary{cursor:pointer;font-size:12px;color:var(--muted);padding:3px}
+.quote-card blockquote{white-space:pre-wrap;border-left:2px solid var(--accent);margin:5px 0 2px;padding-left:9px}
+html[data-in-chat] .mast,html[data-in-chat] .chat,html[data-in-chat] #workspace-divider,
+html[data-in-chat] #wide,html[data-in-chat] #show-draft{display:none}
+html[data-in-chat] .app{height:100dvh;min-height:0}
+html[data-in-chat] #workspace{display:flex;min-height:0;overflow:hidden}
+html[data-in-chat] #zotero-panel{flex:1;min-width:0;min-height:0;width:100%;border:0}
+</style></head>
+<body><div class="app">
+<header class="mast"><b class="brand">Open WebUI</b><span class="slash">/</span><span class="caption">研究工作台</span><span class="caption">我的文库</span></header>
+<main id="workspace"><section class="chat" aria-label="提问草稿"><button id="back-library" class="mobile-draft softbutton">返回文献库</button><div class="compose"><h1>提问草稿</h1><div class="draftbox"><div id="draft-refs" class="draft-list"></div><textarea id="draft-text" aria-label="提问内容" placeholder="结合选中的文献，输入问题…"></textarea><div class="draftbar"><span id="ref-count" class="counter">0 篇引用</span><button id="copy-draft" class="small-btn" hidden>复制草稿与引用</button></div><textarea id="copy-fallback" readonly hidden aria-label="可复制的草稿和引用"></textarea></div></div></section>
+<div id="workspace-divider" class="workspace-divider" role="separator" aria-orientation="vertical" aria-label="Zotero 侧栏宽度" aria-controls="zotero-panel" aria-describedby="divider-help" aria-keyshortcuts="ArrowLeft ArrowRight Home End Enter" tabindex="0" title="拖动调整宽度，双击恢复默认"><span id="divider-help" class="visually-hidden">左右拖动或按左右方向键调整宽度。Home 调至最窄，End 调至最宽。双击或按 Enter 恢复默认宽度。</span></div>
+<aside id="zotero-panel" class="panel" aria-label="Zotero 文献侧栏"><header class="panel-head"><strong><span class="z-mark" aria-hidden="true">Z</span>Zotero</strong><div class="toolbar"><button id="scope" class="textbutton" aria-controls="tree">集合树</button><button id="wide" class="textbutton wide-toggle" aria-pressed="false">加宽阅读</button><button id="show-draft" class="textbutton mobile-draft">草稿</button></div></header>
+<nav id="tree" class="tree" aria-label="Zotero 集合树"></nav>
+<div id="modes" class="search-modes" role="group" aria-label="检索方式"><button id="mode-papers" type="button" aria-pressed="true">论文题录</button><button id="mode-passages" type="button" aria-pressed="false">语义段落</button></div>
+<section id="library" class="library" aria-label="论文列表"><div class="controls"><p id="crumb" class="breadcrumb"></p><div class="scope-title"><h2 id="folder-title"></h2><span id="result-count" class="counter" aria-live="polite"></span></div>
+<div class="search-row"><input id="query" type="search" aria-label="搜索题名、作者、年份或 DOI" placeholder="搜索题名、作者、年份或 DOI"><button id="filter" class="softbutton" aria-controls="tags">标签</button></div><div class="control-row"><label><input id="descendants" type="checkbox">包含子集合</label><label>排序 <select id="sort"><option value="added">最近添加</option><option value="year">发表年份</option><option value="title">题名</option></select></label></div><div class="chips" id="chips"></div></div>
+<section id="tags" class="tagbox" aria-label="筛选标签" hidden><input type="search" id="tag-query" placeholder="查找标签" aria-label="查找标签"><div id="tag-options" class="tag-options"></div></section>
+<div id="result-scroll" class="result-scroll"><ul id="results" class="rows"></ul></div><nav class="pager" aria-label="论文分页"><button id="previous">上一页</button><span id="page-range" class="counter"></span><button id="next">下一页</button></nav></section>
+<section id="passage-view" aria-label="语义段落" hidden></section>
+<section id="record-pane" class="record-pane" aria-label="条目详情" hidden></section>
+<footer class="foot"><div class="pick-status"><label id="record-pick" hidden><input id="record-backup" type="checkbox">选中本篇</label><span id="pick-count" class="live" role="status"></span></div><button id="add" class="primary">加入提问</button></footer>
+</aside></main></div>
+<script id="library-data" type="application/json">{}</script>
+<script id="example-passages" type="application/json">{"queries":[],"scopes":{}}</script>
+<script id="zotero-site" type="application/json">{}</script>
+<script>(() => {
+  "use strict";
+
+  const recordStates = new Map();
+  const fieldGroups = [
+    ["出版与题录", ["shortTitle", "publicationTitle", "bookTitle", "proceedingsTitle", "conferenceName", "encyclopediaTitle", "dictionaryTitle", "websiteTitle", "blogTitle", "forumTitle", "series", "seriesTitle", "seriesText", "seriesNumber", "journalAbbreviation", "publisher", "institution", "university", "place", "date", "volume", "issue", "edition", "pages", "numPages", "numberOfVolumes", "language"]],
+    ["标识符与链接", ["DOI", "ISBN", "ISSN", "citationKey", "identifier", "url", "accessDate", "patentNumber", "reportNumber", "documentNumber", "versionNumber"]],
+    ["馆藏与管理", ["archive", "archiveLocation", "libraryCatalog", "callNumber", "rights", "license", "dateAdded", "dateModified", "extra"]]
+  ];
+  const commonLabels = {
+    shortTitle:"短标题", publicationTitle:"期刊", bookTitle:"书名", proceedingsTitle:"论文集", conferenceName:"会议", websiteTitle:"网站", journalAbbreviation:"期刊缩写", publisher:"出版者", place:"出版地", date:"日期", volume:"卷", issue:"期", edition:"版次", pages:"页码", numPages:"总页数", numberOfVolumes:"总卷数", language:"语言", series:"丛书", seriesNumber:"丛书编号", seriesTitle:"系列标题", seriesText:"系列说明", citationKey:"引用键", url:"网址", accessDate:"访问日期", archive:"档案馆", archiveLocation:"馆藏位置", libraryCatalog:"数据库", callNumber:"索书号", rights:"权利", dateAdded:"添加时间", dateModified:"修改时间", extra:"其他", author:"作者", editor:"编辑", translator:"译者", contributor:"贡献者", bookAuthor:"图书作者", journalArticle:"期刊论文", conferencePaper:"会议论文", book:"图书", bookSection:"书籍章节", preprint:"预印本", thesis:"学位论文", report:"报告", webpage:"网页", patent:"专利"
+  };
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function button(text, className, action) {
+    const node = element("button", className, text);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
+  }
+  function textValue(value) {
+    if (value == null) return "";
+    if (typeof value === "string") return value.trim();
+    if (Array.isArray(value)) return value.map(textValue).filter(Boolean).join("、");
+    if (typeof value === "object") return JSON.stringify(value);
+    return String(value);
+  }
+  function label(options, group, key) {
+    const name = options.labels?.[group]?.[key];
+    if (typeof name === "string") return name;
+    return commonLabels[key] || key.replace(/([a-z])([A-Z])/g, "$1 $2");
+  }
+  // Preserve Zotero's inline scientific typography, keeping all other input as text.
+  function inlineText(node, text) {
+    const decode = value => value.replace(/&(amp|lt|gt|quot|apos|nbsp);/g,
+      (_, entity) => ({amp:"&",lt:"<",gt:">",quot:'"',apos:"'",nbsp:"\u00a0"})[entity]);
+    const stack = [node];
+    const pattern = /<(\/?)(i|em|b|strong|sub|sup|u)>/gi;
+    let start = 0;
+    for (const match of String(text).matchAll(pattern)) {
+      stack.at(-1).append(decode(String(text).slice(start, match.index)));
+      const tag = match[2].toLowerCase();
+      if (!match[1]) {
+        const child = element(tag);
+        stack.at(-1).append(child);
+        stack.push(child);
+      } else if (stack.length > 1 && stack.at(-1).localName === tag) {
+        stack.pop();
+      }
+      start = match.index + match[0].length;
+    }
+    stack.at(-1).append(decode(String(text).slice(start)));
+    return node;
+  }
+  function creatorName(person) {
+    if (person.name) return person.name;
+    const first = person.firstName || "";
+    const last = person.lastName || "";
+    if (/^[\p{Script=Han}]+$/u.test(first) && /^[\p{Script=Han}]+$/u.test(last)) return last + first;
+    return [first, last].filter(Boolean).join(" ");
+  }
+  function section(title, count) {
+    const region = element("section", "zr-section");
+    const header = element("h3", "zr-section-title", title);
+    if (count != null) header.append(element("span", "zr-count", count));
+    region.append(header);
+    return region;
+  }
+  function paragraphs(text, className) {
+    const region = element("div", className);
+    const lines = String(text).replace(/<\/?p>|<br\s*\/?\s*>/gi, "\n").split(/\r?\n+/);
+    for (const para of lines.filter(line => line.trim())) {
+      const p = element("p");
+      p.dir = "auto";
+      region.append(inlineText(p, para));
+    }
+    return region;
+  }
+  function abstractTranslation(paper, fields) {
+    for (const value of [paper.abstractTranslation, fields.abstractTranslation]) {
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    // The library stores translations in Extra, alongside separate title and AI-summary fields.
+    const extra = fields.extra || "";
+    const marker = /^[ \t]*<摘要>[ \t]*[:：][ \t]*/m.exec(extra);
+    if (!marker) return "";
+    const value = extra.slice(marker.index + marker[0].length);
+    return value.split(/\r?\n[ \t]*<[^<>\r\n]+>[ \t]*[:：]/, 1)[0].trim();
+  }
+  function fieldList(fields, options) {
+    const dl = element("dl", "zr-fields");
+    for (const [key, value] of fields) {
+      const row = element("div", "zr-field");
+      row.dataset.field = key;
+      const dd = element("dd");
+      dd.dir = "auto";
+      const text = textValue(value);
+      const target = key === "DOI" && /^10\.\d{4,9}\/\S+$/i.test(text)
+        ? "https://doi.org/" + text.split("/").map(encodeURIComponent).join("/")
+        : key === "url" && /^https?:\/\/[^\s]+$/i.test(text) ? text : null;
+      if (target) {
+        const link = element("a", "zr-entry-link", text);
+        link.href = target;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        dd.append(link);
+      } else inlineText(dd, text);
+      row.append(element("dt", "", label(options, "fields", key)), dd);
+      dl.append(row);
+    }
+    return dl;
+  }
+  function creatorSection(people, state, options) {
+    const groups = new Map();
+    for (const person of people) {
+      const name = creatorName(person);
+      if (!name) continue;
+      const role = person.creatorType || "contributor";
+      if (!groups.has(role)) groups.set(role, []);
+      groups.get(role).push(name);
+    }
+    const region = section("作者与贡献者", people.length);
+    region.classList.add("zr-creators");
+    for (const [role, names] of groups) {
+      const line = element("div", "zr-field zr-creator-row");
+      line.dataset.creatorRole = role;
+      line.append(element("span", "zr-role", label(options, "creatorTypes", role)));
+      const group = element("div", "zr-names");
+      const list = element("ul");
+      for (const name of names) list.append(element("li", "", name));
+      group.append(list);
+      if (names.length > 4) {
+        const more = button("", "zr-text-action", () => {
+          if (state.expandedRoles.has(role)) state.expandedRoles.delete(role);
+          else state.expandedRoles.add(role);
+          refresh();
+        });
+        more.dataset.creatorToggle = role;
+        const refresh = () => {
+          const expanded = state.expandedRoles.has(role);
+          Array.from(list.children).forEach((name, i) => { name.hidden = !expanded && i >= 4; });
+          more.textContent = expanded ? "收起名单" : "展开全部 " + names.length + " 位";
+          more.setAttribute("aria-expanded", String(expanded));
+        };
+        refresh();
+        group.append(more);
+      }
+      line.append(group);
+      region.append(line);
+    }
+    return region;
+  }
+  function addOrganization(parent, paper, state, options) {
+    const tags = Array.from(new Set((paper.tags || []).map(t => typeof t === "string" ? t : t.tag).filter(Boolean)));
+    if (tags.length) {
+      const area = section("标签", tags.length);
+      const items = element("div", "zr-tags");
+      for (const tag of tags) {
+        const item = button(tag,"zr-chip", () => options.onTag(tag));
+        item.dataset.recordTag = tag;
+        items.append(item);
+      }
+      area.append(items);
+      if (tags.length > 10) {
+        const more = button("", "zr-text-action", () => {
+          state.allTags = !state.allTags;
+          showTags();
+        });
+        more.dataset.tagsToggle = "true";
+        const showTags = () => {
+          for (const [index, tag] of Array.from(items.children).entries()) tag.hidden = !state.allTags && index >= 10;
+          more.setAttribute("aria-expanded", String(state.allTags));
+          more.textContent = state.allTags ? "收起标签" : "显示其余 " + (tags.length - 10) + " 个标签";
+        };
+        showTags();
+        area.append(more);
+      }
+      parent.append(area);
+    }
+    if (paper.collections?.length) {
+      const area = section("所属集合", paper.collections.length);
+      const list = element("ul", "zr-link-list");
+      for (const key of paper.collections) {
+        const value = options.paths?.get(key) || key;
+        const action = button(Array.isArray(value) ? value.join(" / ") : value, "zr-breadcrumb", () => options.onCollection(key));
+        action.dataset.recordCollection = key;
+        const li = element("li");
+        li.append(action);
+        list.append(li);
+      }
+      area.append(list);
+      parent.append(area);
+    }
+    if (paper.relations && Object.keys(paper.relations).length) {
+      const area = section("相关条目");
+      const list = element("ul", "zr-link-list");
+      const relations = Array.isArray(paper.relations) ? paper.relations : Object.values(paper.relations).flat();
+      for (const relation of relations) {
+        const name = typeof relation === "string" ? relation : relation.title || relation.label || relation.uri || relation.key || textValue(relation);
+        if (name) list.append(element("li","zr-related",name));
+      }
+      area.append(list);
+      parent.append(area);
+    }
+  }
+  function renderFields(host, paper, fields, state, options) {
+    if (paper.creators?.length) host.append(creatorSection(paper.creators, state, options));
+    const remaining = new Map(Object.entries(fields).filter(([key, value]) =>
+      !["title", "itemType", "abstractNote"].includes(key) && textValue(value) !== ""));
+    const appendFields = (title, entries) => {
+      if (!entries.length) return;
+      const group = section(title, entries.length);
+      group.append(fieldList(entries, options));
+      host.append(group);
+    };
+    const nativeOrder = options.fieldOrder?.[paper.itemType] || [];
+    const groups = fieldGroups.map(() => []);
+    const orderedKeys = new Set([...nativeOrder, ...remaining.keys()]);
+    for (const key of orderedKeys) {
+      if (!remaining.has(key)) continue;
+      const groupIndex = fieldGroups.findIndex(([, keys]) => keys.includes(key));
+      // Future Zotero or item-type-specific fields belong with the primary record.
+      groups[groupIndex < 0 ? 0 : groupIndex].push([key, remaining.get(key)]);
+    }
+    const publicationGroups = {thesis:"学位与出版", conferencePaper:"会议与出版"};
+    for (const [index, entries] of groups.entries()) {
+      const title = index === 0 && publicationGroups[paper.itemType] || fieldGroups[index][0];
+      appendFields(title, entries);
+    }
+    addOrganization(host, paper, state, options);
+    const keyGroup = section("条目标识");
+    const row = element("div","zr-field");
+    row.dataset.field = "key";
+    row.append(element("span","zr-role","Zotero 条目编号"),element("span","zr-key",paper.key));
+    keyGroup.append(row);
+    host.append(keyGroup);
+    const sections = Array.from(host.querySelectorAll(".zr-section"));
+    if (sections.length > 3) {
+      const jump = element("select", "zr-jump");
+      jump.setAttribute("aria-label", "跳到题录分组");
+      jump.append(element("option", "", "跳到题录分组…"));
+      for (const section of sections) {
+        jump.append(element("option", "", section.querySelector("h3").firstChild.textContent));
+      }
+      jump.addEventListener("change", () => {
+        const target = sections[jump.selectedIndex - 1];
+        if (target) target.scrollIntoView({block:"start"});
+        jump.selectedIndex = 0;
+      });
+      const bar = element("div", "zr-jump-bar");
+      bar.append(jump);
+      host.prepend(bar);
+    }
+  }
+  function renderNotes(host, paper, state, options) {
+    const notes = paper.notes || [];
+    if (!notes.length) {
+      host.append(element("p", "zr-empty", "这条记录没有笔记。"));
+      return;
+    }
+    for (const [index, note] of notes.entries()) {
+      const key = String(note.key);
+      const wrap = element("article", "zr-note");
+      const bodyText = textValue(note.text);
+      const title = note.title || bodyText.split("\n")[0] || ("笔记 " + (index + 1));
+      if (title === bodyText && bodyText.length <= 140) {
+        const content = paragraphs(bodyText, "zr-note-text zr-short-note");
+        wrap.append(content);
+      } else {
+        const disclosure = element("details");
+        const summary = element("summary", "zr-note-title");
+        summary.append(element("span", "", title));
+        summary.dataset.noteOpen = key;
+        disclosure.open = state.openNotes.has(key);
+        disclosure.addEventListener("toggle", () => {
+          if (disclosure.open) state.openNotes.add(key);
+          else state.openNotes.delete(key);
+        });
+        const content = paragraphs(bodyText.startsWith(title+"\n") ? bodyText.slice(title.length).trimStart() : bodyText,"zr-note-text");
+        if (!bodyText) content.append(element("p","zr-empty","这条笔记没有正文。"));
+        disclosure.append(summary, content);
+        wrap.append(disclosure);
+      }
+      const choose = element("label", "zr-note-choice");
+      const check = element("input");
+      check.type = "checkbox";
+      check.dataset.recordNote = key;
+      check.checked = options.selectedNotes?.has(key) || false;
+      check.setAttribute("aria-label","随论文引用笔记「" + title + "」");
+      check.addEventListener("change", () => {
+        if (check.checked) options.selectedNotes.add(key);
+        else options.selectedNotes.delete(key);
+        options.onNote(key, check.checked);
+      });
+      choose.append(check, "选用");
+      wrap.append(choose);
+      host.append(wrap);
+    }
+  }
+  const machineFiles = "/api/v1/machines/rainy-workspace";
+  const storage = JSON.parse(document.getElementById("zotero-site").textContent).storage;
+  const storageDir = typeof storage === "string" && storage ? storage.replace(/\/$/, "") + "/" : "";
+  const pendingDownloads = new Map();
+  const safePDFName = name => typeof name === "string" && /\.pdf$/i.test(name) && !/[/\\\u0000-\u001f\u007f]/.test(name);
+
+  function ensureAttachment(key) {
+    if (pendingDownloads.has(key)) return pendingDownloads.get(key);
+    const task = (async () => {
+      const chat = window.frameElement?.rainyZotero;
+      if (chat) {
+        const file = await chat.request({op:"attachment",key});
+        if (file.key !== key || !safePDFName(file.filename)) throw new Error("Zotero 未返回有效的 PDF 文件名。");
+        return file.filename;
+      }
+      const response = await fetch(machineFiles + "/zotero/attachments/" + key + "/ensure", {
+        method:"POST", credentials:"same-origin", redirect:"error", cache:"no-store",
+        headers:{"Content-Type":"application/json","X-Rainy-Attachment":"1"}, body:"{}"
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.key === key && safePDFName(result.filename)) return result.filename;
+      const code = result.error || result.detail?.code || result.code;
+      const reason = {
+        attachment_unavailable:"Zotero 中找不到可取回的 PDF 附件。",
+        webdav_unavailable:"请在 VPS 的 Zotero 同步设置中验证 WebDAV，再重试。",
+        download_failed:"Zotero 未能取回文件，请检查远程副本和同步状态后重试。"
+      }[code];
+      if (reason) throw new Error(reason);
+      if (response.status === 401 || response.status === 403) throw new Error("请重新登录工作台，并确认有这台机器的访问权限。");
+      throw new Error("VPS 附件取回服务不可用，请确认工作台适配器和 Zotero 插件已启用。");
+    })().finally(() => pendingDownloads.delete(key));
+    pendingDownloads.set(key,task);
+    return task;
+  }
+
+  function addPDFControls(entry, file) {
+    if (!file.stored || !/^[A-Z0-9]{8}$/.test(file.key) || !safePDFName(file.filename)) return;
+    const directory = storageDir + file.key;
+    const online = !!window.frameElement?.rainyZotero || ["http:", "https:"].includes(location.protocol);
+    if (!online || !storageDir) return;
+    const preview = element("a", "zr-file-preview", "预览 PDF");
+    preview.target = "_blank";
+    preview.rel = "noopener noreferrer";
+    preview.dataset.previewAttachment = file.key;
+    function setPreview(name) {
+      const url = machineFiles + "/files/view?path=" + encodeURIComponent(directory + "/" + name);
+      preview.href = url;
+    }
+    setPreview(file.filename);
+    const status = element("p","zr-file-status");
+    status.setAttribute("role","status");
+    const restore = button("从 WebDAV 取回","zr-file-fetch",async () => {
+      restore.disabled = true;
+      status.textContent = "正在由 VPS 上的 Zotero 取回附件…";
+      try {
+        const name = await ensureAttachment(file.key);
+        if (!await filePresent(name)) throw new Error("Zotero 已应答，但工作台还未找到这个文件。请稍后重试。");
+        setPreview(name);
+        showState(true,"已取回到 VPS，可以预览。");
+        if (entry.isConnected) preview.focus({preventScroll:true});
+      } catch (error) {
+        status.textContent = error instanceof TypeError ? "连接工作台失败，请检查网络后重试。" : error.message;
+      } finally { restore.disabled = false; }
+    });
+    restore.dataset.fetchAttachment = file.key;
+    const actions=element("div","zr-file-actions");
+    actions.append(preview,restore);
+    entry.append(actions,status);
+    function showState(available, message) {
+      preview.hidden = !available;
+      restore.hidden = available;
+      status.textContent = message;
+    }
+    async function filePresent(name) {
+      const list = await fetch(machineFiles+"/files/list?directory="+encodeURIComponent(directory),{
+        credentials:"same-origin",cache:"no-store",redirect:"error"
+      });
+      const result = await list.json();
+      if (list.status===404 && result.detail==="Directory not found") return false;
+      if (!list.ok || !Array.isArray(result.entries) || result.dir !== directory) throw new Error("无法核对 VPS 附件状态。");
+      return result.entries.some(e => e.type==="file" && e.name===name);
+    }
+    preview.hidden = restore.hidden = true;
+    status.textContent = "正在核对 VPS 文件…";
+    filePresent(file.filename).then(found => showState(found,found ? "VPS 本机有文件" : "VPS 本机暂无文件")).catch(() => {
+      showState(file.localAvailable,"无法核对当前状态，显示上次读取到的附件信息。");
+    });
+  }
+  function renderAttachments(host, paper) {
+    const attachments = paper.attachments || [];
+    if (!attachments.length) {
+      host.append(element("p", "zr-empty", "这条记录没有附件。"));
+      return;
+    }
+    for (const file of attachments) {
+      const entry = element("article", "zr-file");
+      const name = file.filename || "";
+      const title = file.title || name || file.key;
+      entry.append(element("h3", "zr-file-name", title));
+      if (name && name !== title) entry.append(element("p", "zr-file-meta", name));
+      const details = [];
+      if (file.contentType) details.push(file.contentType);
+      if (!file.stored && typeof file.localAvailable === "boolean") details.push(file.localAvailable ? "本机有文件" : "本机暂无文件");
+      if (Number.isInteger(file.annotationCount) && file.annotationCount > 0) details.push(file.annotationCount + " 条批注");
+      if (details.length) entry.append(element("p", "zr-file-meta", details.join(" · ")));
+      if (file.contentType==="application/pdf") addPDFControls(entry,file);
+      if (file.annotations?.length) {
+        const annotations=element("details");
+        annotations.append(element("summary","zr-note-title","查看批注（"+file.annotations.length+"）"));
+        for (const a of file.annotations) {
+          const part=element("section","zr-note");
+          part.append(element("strong","",a.page ? "第 "+a.page+" 页" : "批注"));
+          if (a.text) part.append(paragraphs(a.text,"zr-note-text"));
+          if (a.comment) part.append(paragraphs(a.comment,"zr-note-text"));
+          annotations.append(part);
+        }
+        entry.append(annotations);
+      }
+      host.append(entry);
+    }
+  }
+
+  window.renderZoteroRecord = function (container, paper, options) {
+    const fields = {...paper.fields};
+    for (const key of ["dateAdded", "dateModified"]) if (paper[key]) fields[key] = paper[key];
+    const abstract = textValue(paper.abstractNote || fields.abstractNote);
+    const isStandaloneNote = paper.itemType === "note";
+    const mainText = isStandaloneNote ? textValue(paper.noteText || paper.text) : abstract;
+    const translation = isStandaloneNote ? "" : abstractTranslation(paper, fields);
+    if (!recordStates.has(paper.key)) {
+      recordStates.set(paper.key, {tab: mainText || translation ? "abstract" : "fields", expandedRoles:new Set(), openNotes:new Set(), allTags:false});
+    }
+    const state = recordStates.get(paper.key);
+    const root = element("article", "zr-record");
+    root.dataset.recordKey = paper.key;
+    const toolbar = element("div", "zr-toolbar");
+    const back = button("‹  "+(options.backLabel || "论文列表"), "zr-back", options.onBack);
+    back.dataset.recordAction = "back";
+    const type = element("span", "zr-type", label(options, "itemTypes", paper.itemType));
+    type.dataset.field = "itemType";
+    const navigation = element("div","zr-next-group");
+    const addStep = (arrow, name, action, move) => {
+      const step = button(arrow, "zr-step", () => move?.());
+      step.dataset.recordAction = action;
+      step.disabled = !move;
+      step.setAttribute("aria-label", name);
+      step.title = name;
+      navigation.append(step);
+    };
+    addStep("↑", "查看上一个条目", "previous", options.onPrevious);
+    if (options.positionLabel) navigation.append(element("span","zr-position",options.positionLabel));
+    addStep("↓", "查看下一个条目", "next", options.onNext);
+    toolbar.append(back, type, navigation);
+    const summary = element("header", "zr-summary");
+    const title = inlineText(element("h2", "zr-title"), paper.title || fields.title || paper.key);
+    title.dir = "auto";
+    title.dataset.field = "title";
+    summary.append(title);
+    const people = paper.creators || [];
+    const lead = people[0] ? creatorName(people[0]) : "";
+    const venue = fields.publicationTitle || fields.bookTitle || fields.proceedingsTitle || fields.publisher || "";
+    const year = String(fields.date || "").match(/\b\d{4}\b/)?.[0] || "";
+    const byline = [lead ? (lead + (people.length > 1 ? " 等" : "")) : "", year, venue].filter(Boolean);
+    if (byline.length) summary.append(inlineText(element("p", "zr-byline"), byline.join(" · ")));
+
+    const tabs = element("div", "zr-tabs");
+    tabs.setAttribute("role","tablist");
+    tabs.setAttribute("aria-label","条目详情");
+    const panel = element("div", "zr-body");
+    panel.setAttribute("role","tabpanel");
+    panel.id = "zr-panel-" + paper.key;
+    const definitions = [["abstract",isStandaloneNote ? "正文" : "摘要"], ["fields","题录"]];
+    if (!isStandaloneNote || paper.notes?.length) definitions.push(["notes","笔记",paper.notes?.length || 0]);
+    if (!isStandaloneNote || paper.attachments?.length) definitions.push(["attachments","附件",paper.attachments?.length || 0]);
+    const buttons = [];
+    function selectTab(id, fromKeyboard) {
+      state.tab = id;
+      for (const control of buttons) {
+        const active = control.dataset.recordTab === id;
+        control.setAttribute("aria-selected",String(active));
+        control.tabIndex = active ? 0 : -1;
+        if (active) {
+          panel.setAttribute("aria-labelledby",control.id);
+          if (fromKeyboard) control.focus({preventScroll:true});
+        }
+      }
+      panel.replaceChildren();
+      if (id === "abstract") {
+        if (mainText) panel.append(paragraphs(mainText,isStandaloneNote ? "zr-note-text" : "zr-abstract"));
+        if (translation) {
+          const group = section("摘要译文");
+          group.classList.add("zr-translation");
+          group.append(paragraphs(translation, "zr-abstract"));
+          panel.append(group);
+        } else if (!mainText) {
+          panel.append(element("p","zr-empty",isStandaloneNote ? "这条笔记没有正文。" : "这条记录没有摘要。"));
+        }
+      } else if (id === "fields") renderFields(panel,paper,fields,state,options);
+      else if (id === "notes") renderNotes(panel,paper,state,options);
+      else renderAttachments(panel,paper);
+    }
+    function activateTab(id, fromKeyboard) {
+      const scroller = container.closest("#record-pane") || container;
+      const scrollTop = scroller.scrollTop;
+      selectTab(id, fromKeyboard);
+      options.onTabChange?.(id);
+      if (scrollTop > summary.offsetHeight) scroller.scrollTop = summary.offsetHeight;
+    }
+    for (const [id, name, count] of definitions) {
+      const control = button(name,"zr-tab",() => activateTab(id,false));
+      if (count != null) control.append(element("span","zr-tab-count",count));
+      control.setAttribute("role","tab");
+      control.id = "zr-tab-" + paper.key + "-" + id;
+      control.setAttribute("aria-controls",panel.id);
+      control.dataset.recordTab = id;
+      buttons.push(control);
+      tabs.append(control);
+    }
+    tabs.addEventListener("keydown", event => {
+      const index = buttons.indexOf(event.target);
+      if (index < 0) return;
+      const count = buttons.length;
+      const positions = {ArrowLeft:(index+count-1)%count,ArrowRight:(index+1)%count,Home:0,End:count-1};
+      if (!(event.key in positions)) return;
+      event.preventDefault();
+      activateTab(definitions[positions[event.key]][0],true);
+    });
+    root.append(toolbar,summary,tabs,panel);
+    container.replaceChildren(root);
+    const initialTab = definitions.some(([key]) => key === options.initialTab) ? options.initialTab : state.tab;
+    selectTab(initialTab, false);
+  };
+})();
+</script>
+<script>(() => {
+  "use strict";
+
+  let instanceCount = 0;
+  const element = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = String(text);
+    return node;
+  };
+
+  function snippet(text) {
+    const chars = Array.from(text);
+    const fourthBreak = text.match(/^(?:[^\n]*\n){4}/)?.[0].length;
+    const excerpt = chars.slice(0, 250).join("").slice(0, fourthBreak);
+    if (excerpt.length === text.length) return null;
+    // Keep a short final word intact; CJK text can wrap between characters.
+    const cut = /\s+[\p{Script=Latin}\d'-]{1,18}$/u.exec(excerpt);
+    const result = (cut && cut.index > excerpt.length - 20 ? excerpt.slice(0, cut.index) : excerpt).trimEnd();
+    return result || chars.slice(0, 250).join("");
+  }
+
+  function locationText(hit) {
+    const parts = [];
+    const page = hit.page;
+    if (typeof page === "number" && Number.isFinite(page) && page >= 1) parts.push("起始页 " + page);
+    else if (typeof page === "string" && page.trim()) parts.push(/^\d+(?:\s*[–-]\s*\d+)?$/.test(page.trim()) ? "第 " + page.trim() + " 页" : page.trim());
+    if (typeof hit.locator === "string" && hit.locator.trim() && !parts.includes(hit.locator.trim())) {
+      parts.push(hit.locator.trim());
+    }
+    return parts.join(" · ");
+  }
+
+  function coverageText(response) {
+    const info = response.coverage;
+    const messages = [];
+    if (typeof info === "string" && info.trim()) messages.push(info.trim());
+    else if (info && typeof info === "object") {
+      if (typeof info.message === "string" && info.message.trim()) messages.push(info.message.trim());
+      else {
+        const metrics = [];
+        const validCount = n => Number.isSafeInteger(n) && n >= 0;
+        if (validCount(info.indexedItems)) {
+          const total = validCount(info.totalItems) ? " / " + info.totalItems : "";
+          metrics.push("已索引 " + info.indexedItems + total + " 个条目");
+        }
+        if (validCount(info.passages)) metrics.push(info.passages + " 个原文段落");
+        if (metrics.length) messages.push(metrics.join(" · "));
+      }
+    }
+    if (typeof response.incomplete === "string" && response.incomplete.trim()) messages.push(response.incomplete.trim());
+    else if (response.incomplete === true && !messages.some(text => text.includes("部分"))) messages.push("本次检索只覆盖了部分内容。");
+    return [...new Set(messages)].join(" ");
+  }
+
+  function errorMessage(error) {
+    if (typeof error === "string" && error.trim()) return error;
+    if (typeof error?.message === "string" && error.message.trim()) return error.message;
+    return "暂时无法检索所选集合。";
+  }
+
+  window.createZoteroPassageView = function (container, options) {
+    const id = "zp-" + ++instanceCount;
+    let sequence = 0, controller = null, pendingQuery = "";
+    const controls = new Map();
+    const expanded = new Set();
+
+    container.classList.add("zp-view");
+    const form = element("form", "zp-form");
+    form.setAttribute("role", "search");
+    form.setAttribute("aria-label", "原文段落语义检索");
+    const scope = element("div", "zp-scope");
+    const scopeValue = element("span", "zp-scope-name");
+    scope.append(element("span", "zp-scope-label", "检索范围"), scopeValue);
+    const field = element("textarea", "zp-input");
+    field.id = id + "-query";
+    field.rows = 2;
+    if (typeof options.initialQuery === "string") field.value = options.initialQuery;
+    field.dataset.passageQuery = "";
+    field.placeholder = "输入想在原文中查找的问题…";
+    const label = element("label", "visually-hidden", "输入语义检索问题");
+    label.htmlFor = field.id;
+    const run = element("button", "zp-submit", "检索段落");
+    run.type = "submit";
+    run.dataset.passageSearch = "";
+    const entry = element("div", "zp-entry");
+    entry.append(field, run);
+    form.append(scope, label, entry);
+    const examples = Array.isArray(options.examples) ? [...new Set(options.examples.filter(value => typeof value === "string" && value.trim()).map(value => value.trim()))] : [];
+    if (examples.length) {
+      const picks = element("div", "zp-examples");
+      picks.append(element("span","zp-scope-label","试试"));
+      for (const query of examples) {
+        const example = element("button", "zp-example", query);
+        example.type = "button";
+        example.dataset.passageExample = query;
+        example.setAttribute("aria-label","检索示例问题「" + query + "」");
+        example.addEventListener("click", () => {
+          field.value = query;
+          syncButton();
+          startSearch(query);
+        });
+        picks.append(example);
+      }
+      form.append(picks);
+    }
+
+    const body = element("div", "zp-results");
+    body.dataset.passageResults = "";
+    const message = element("div", "zp-message");
+    message.setAttribute("role", "status");
+    message.setAttribute("aria-live", "polite");
+    message.setAttribute("aria-atomic", "true");
+    const note = element("p", "zp-coverage");
+    note.hidden = true;
+    const retry = element("button", "zp-retry", "重试");
+    retry.type = "button";
+    retry.dataset.passageRetry = "";
+    retry.hidden = true;
+    const list = element("ol", "zp-list");
+    list.setAttribute("aria-label","语义检索结果");
+    body.append(message, note, retry, list);
+    container.replaceChildren(form, body);
+
+    function syncButton() {
+      const query = field.value.trim();
+      const busy = pendingQuery !== "" && pendingQuery === query;
+      run.disabled = !query || busy;
+      run.textContent = busy ? "检索中…" : "检索段落";
+    }
+
+    function status(heading = "", query = "", problem = false) {
+      message.replaceChildren();
+      message.hidden = !heading;
+      message.classList.toggle("zp-problem",problem);
+      if (heading) {
+        message.append(element("strong","zp-result-info",heading));
+        if (query) message.append(element("span","zp-search-text","“" + query + "”"));
+      }
+    }
+
+    function showNote(text) {
+      note.textContent = text;
+      note.hidden = !text;
+    }
+
+    function keyOf(hit) {
+      return JSON.stringify([hit.itemKey, String(hit.id)]);
+    }
+
+    function updateSelected(entry) {
+      const active = !!options.isSelected(entry.hit);
+      entry.check.checked = active;
+      entry.row.classList.toggle("zp-selected",active);
+    }
+
+    function drawHit(hit, index, scoreLabel) {
+      const identity = keyOf(hit);
+      const row = element("li", "zp-hit");
+      row.dataset.passageId = String(hit.id);
+      row.dataset.itemKey = hit.itemKey;
+      const top = element("div","zp-hit-head");
+      const label = element("label","zp-pick");
+      const check = element("input");
+      check.type = "checkbox";
+      check.dataset.passagePick = String(hit.id);
+      const locator = (options.locationText || locationText)(hit);
+      const title = hit.title || hit.itemKey;
+      check.setAttribute("aria-label","选用《" + title + "》的段落，" + (locator || hit.text.trim().slice(0, 40)));
+      label.append(check);
+      const info = element("div", "zp-hit-info");
+      const open = element("button", "zp-paper", title);
+      open.dir = "auto";
+      open.type = "button";
+      open.dataset.passagePaper = hit.itemKey;
+      open.title = "查看题录";
+      open.addEventListener("click", () => options.onOpenPaper(hit.itemKey));
+      info.append(open);
+      const meta = [];
+      if (locator) meta.push(locator);
+      if (Number.isFinite(hit.score) && scoreLabel) {
+        const score = new Intl.NumberFormat("zh-CN", {maximumFractionDigits: 3, useGrouping:false}).format(hit.score);
+        meta.push(scoreLabel + " " + score);
+      }
+      const metadata=element("div","zp-hit-meta",meta.join(" · "));
+      const fileUrl=options.pdfUrl?.(hit);
+      if (fileUrl) {
+        const link=element("a","zp-page-link","查看 PDF 页");
+        link.href=fileUrl; link.target="_blank"; link.rel="noopener noreferrer";
+        metadata.append("  ",link);
+      }
+      if (metadata.childNodes.length) info.append(metadata);
+      top.append(label,info);
+      row.append(top);
+
+      const content = element("div","zp-passage");
+      const quotation = element("blockquote", "zp-quotation");
+      quotation.id = id + "-hit-" + index;
+      quotation.dir = "auto";
+      const shortText = snippet(hit.text);
+      content.append(quotation);
+      if (shortText !== null) {
+        const more = element("button", "zp-expand");
+        more.type = "button";
+        more.dataset.passageExpand = String(hit.id);
+        more.setAttribute("aria-controls",quotation.id);
+        function showPassage() {
+          const full = expanded.has(identity);
+          quotation.textContent = full ? hit.text : shortText + "…";
+          more.textContent = full ? "收起段落" : "展开整段";
+          more.setAttribute("aria-expanded",String(full));
+        }
+        more.addEventListener("click",() => {
+          if (expanded.has(identity)) expanded.delete(identity);
+          else expanded.add(identity);
+          showPassage();
+        });
+        showPassage();
+        content.append(more);
+      } else quotation.textContent = hit.text;
+      row.append(content);
+      const entry = {hit,check,row};
+      controls.set(identity,entry);
+      updateSelected(entry);
+      check.addEventListener("change",() => {
+        options.onToggle(hit,check.checked);
+        updateSelected(entry);
+      });
+      return row;
+    }
+
+    function drawResponse(query, response) {
+      if (response?.error) throw new Error(errorMessage(response.error));
+      if (!Array.isArray(response?.results)) throw new Error("检索服务没有返回可读取的段落列表。");
+      const hits = [], seen = new Set();
+      let skipped = 0;
+      for (const hit of response.results) {
+        if (!hit || (typeof hit.id !== "string" && typeof hit.id !== "number") || !String(hit.id).trim()
+            || !hit.itemKey || typeof hit.text !== "string" || !hit.text.trim()) {
+          skipped++;
+          continue;
+        }
+        const identity = keyOf(hit);
+        if (seen.has(identity)) continue;
+        seen.add(identity);
+        hits.push(hit);
+      }
+      controls.clear();
+      const uniquePapers = new Set(hits.map(hit => hit.itemKey)).size;
+      const scoreLabel = response.scoreLabel === false ? "" : response.scoreLabel || "检索分数";
+      const nodes = hits.map((hit, index) => drawHit(hit,index,scoreLabel));
+      list.replaceChildren(...nodes);
+      status(hits.length ? hits.length + " 个段落 · " + uniquePapers + " 篇文献" : "没有可选的匹配段落", query);
+      const warnings = [coverageText(response)];
+      if (skipped) warnings.push(skipped + " 个结果缺少原文或条目标识。");
+      showNote(warnings.filter(Boolean).join(" "));
+      body.scrollTop = 0;
+    }
+
+    function startSearch(query) {
+      if (!query || pendingQuery === query) return;
+      const token = ++sequence;
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      pendingQuery = query;
+      syncButton();
+      controls.clear();
+      list.replaceChildren();
+      retry.hidden = true;
+      showNote("");
+      status("正在查找原文段落…", query);
+      body.scrollTop = 0;
+      (async () => {
+        try {
+          const response = await options.search(query,{signal:current.signal});
+          if (token !== sequence) return;
+          drawResponse(query,response);
+        } catch (error) {
+          if (token !== sequence) return;
+          status("段落检索未完成", query, true);
+          showNote(errorMessage(error));
+          retry.hidden = false;
+          retry.onclick = () => { field.value = query; startSearch(query); };
+        } finally {
+          if (token === sequence) {
+            controller = null;
+            pendingQuery = "";
+            syncButton();
+          }
+        }
+      })();
+    }
+
+    function resetScope() {
+      sequence++;
+      controller?.abort();
+      controller = null;
+      pendingQuery = "";
+      controls.clear();
+      expanded.clear();
+      scopeValue.textContent = options.scopeLabel();
+      list.replaceChildren();
+      showNote("");
+      retry.hidden = true;
+      status();
+      syncButton();
+      body.scrollTop = 0;
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      startSearch(field.value.trim());
+    });
+    field.addEventListener("input", syncButton);
+    field.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    resetScope();
+    return {
+      refreshSelection() { for (const row of controls.values()) updateSelected(row); },
+      resetScope,
+      focus() { field.focus({preventScroll:true}); }
+    };
+  };
+})();
+</script>
+<script>(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const chat = window.frameElement?.rainyZotero;
+  const data = chat?.catalog || JSON.parse($("library-data").textContent);
+  const examples = JSON.parse($("example-passages").textContent);
+  const root = data.rootKey;
+  const papers = new Map(data.items.map(p => [p.key, p]));
+  const folders = new Map(data.collections.map(c => [c.key, c]));
+  const children = new Map(data.collections.map(c => [c.key, []]));
+  for (const c of folders.values()) children.get(c.parentCollection)?.push(c.key);
+  const branchKeys = data.collections.filter(c => children.get(c.key).length).map(c => c.key);
+  const collator = new Intl.Collator("zh-CN", {numeric:true, sensitivity:"base"});
+  const path = key => {
+    const c = folders.get(key);
+    return c.parentCollection ? path(c.parentCollection) + " / " + c.name : c.name;
+  };
+  const paths = new Map(data.collections.map(c => [c.key,path(c.key)]));
+  const direct = new Map(data.collections.map(c => [c.key,new Set()]));
+  for (const p of papers.values()) {
+    const membership=p.collections.length ? p.collections : [data.unfiledKey];
+    for (const key of membership) direct.get(key)?.add(p.key);
+  }
+  const branch = new Map();
+  function gather(key) {
+    const all = new Set(direct.get(key));
+    for (const child of children.get(key)) for (const paper of gather(child)) all.add(paper);
+    branch.set(key,all);
+    return all;
+  }
+  gather(root);
+  const clean = value => String(value || "").replace(/<\/?(?:i|b|em|strong|sub|sup|span|sc|smallcaps)\b[^>]*>/gi,"")
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/g, (_,k) => ({amp:"&",lt:"<",gt:">",quot:'"',apos:"'",nbsp:" ","#39":"'"}[k]));
+  const normal = value => clean(value).normalize("NFKC").toLocaleLowerCase();
+  const people = p => p.creators.map(c => c.name || [c.firstName,c.lastName].filter(Boolean).join(" "));
+  const year = p => p.fields?.date?.match(/\b(?:1[5-9]|20)\d{2}\b/)?.[0] || "";
+  const tagsOf = p => (p.tags || []).map(t => typeof t === "string" ? t : t.tag).filter(Boolean);
+  const searchText = new Map(data.items.map(p => [p.key, normal([p.title,...people(p),p.fields?.date,p.fields?.DOI].join(" "))]));
+  const pageSize = 20;
+  const state = {folder:root,tree:true,expanded:new Set([root]),recursive:true,query:"",tags:new Set(),tagOpen:false,tagLimit:60,sort:"added",page:0,record:null,listTop:0,results:[],matches:[]};
+  const picked = new Map(), draft = new Map();
+  const selectedHits = new Map(), quotedHits = new Map();
+  let mode = "papers";
+  function hitLocation(hit) {
+    const locator=hit.locator || (hit.page ? "PDF 第 "+hit.page+" 页起" : "");
+    // Three consecutive numbered surname/initial entries indicate a reference list.
+    const entries=Array.from(hit.text.matchAll(/(?:\((\d{1,3})\)|\[(\d{1,3})\])\s*\p{Lu}[\p{L}'’-]{1,30},\s*\p{Lu}\./gu),
+      m=>Number(m[1] || m[2]));
+    const references=entries.some((n,i)=>entries[i+1]===n+1 && entries[i+2]===n+2);
+    return [locator,references ? "疑似参考文献列表" : ""].filter(Boolean).join(" · ");
+  }
+  const passageView = window.createZoteroPassageView($("passage-view"),{
+    search:searchPassages, examples:examples.queries, locationText:hitLocation,
+    scopeLabel:()=>paths.get(state.folder) + (children.get(state.folder).length ? "（含子集合）" : ""),
+    isSelected:hit=>selectedHits.has(hit.id),
+    onToggle:(hit,selected)=>{
+      if (selected) selectedHits.set(hit.id,hit);
+      else selectedHits.delete(hit.id);
+      footer();
+    },
+    onOpenPaper:openRecord,
+    pdfUrl:hit=>{
+      const attachment=papers.get(hit.itemKey)?.attachments?.find(a=>a.key===hit.attachmentKey && a.stored && a.localAvailable);
+      const filename=attachment?.filename || hit.filename;
+      if (!filename || /[/\\\u0000-\u001f]/.test(filename) || !/^[A-Z0-9]{8}$/.test(hit.attachmentKey || "") || !Number.isInteger(hit.page) || hit.page<1) return null;
+      if (!storageDir || location.protocol==="file:") return null;
+      return machineFiles+"/files/view?path="+encodeURIComponent(storageDir+hit.attachmentKey+"/"+filename)+"#page="+hit.page;
+    }
+  });
+  async function searchPassages(query,{signal}) {
+    const key=state.folder;
+    const scope=examples.scopes?.[key];
+    const example=examples.queries.indexOf(query);
+    if (example>=0 && scope) {
+      return {coverage:scope.coverage, results:scope.hits[example].map(id=>examples.records[id])};
+    }
+    if (scope && !scope.coverage.passages) return {coverage:scope.coverage,results:[]};
+    if (chat) {
+      const result=await chat.request({op:"search",query,collection:key},signal);
+      return data.live ? result : {...result,results:result.results.filter(hit=>branch.get(key).has(hit.itemKey))};
+    }
+    const unpublished="自定义问题需要工作台启用语义检索接口。当前原型可以直接试用上方两个示例。";
+    if (location.protocol==="file:") throw new Error(unpublished);
+    const res=await fetch("/api/v1/machines/rainy-workspace/zotero/passages/search",{
+      method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,
+      headers:{"Content-Type":"application/json","X-Rainy-Zotero-Search":"1"},body:JSON.stringify({query,collection:key})
+    });
+    const payload=await res.json().catch(()=>({}));
+    if ((res.status===404 || res.status===405) && !res.headers.get("X-Rainy-Zotero-Search")) throw new Error(unpublished);
+    if (res.status===403 || res.status===401) throw new Error("请登录工作台并确认当前文库的访问权限。");
+    if (!res.ok) throw new Error(res.status===429 ? "检索服务繁忙，请稍后重试。" : "段落服务或查询向量模型暂不可用，请稍后重试。");
+    if (!Array.isArray(payload.results)) throw new Error(unpublished);
+    return {...payload,results:payload.results.filter(hit=>branch.get(key).has(hit.itemKey))};
+  }
+  function el(tag, className, text) {
+    const node=document.createElement(tag);
+    if (className) node.className=className;
+    if (text != null) node.textContent=text;
+    return node;
+  }
+  function btn(text, className, click) {
+    const control=el("button",className,text);
+    control.type="button";
+    control.addEventListener("click",click);
+    return control;
+  }
+  function title(p) { return clean(p.title) || data.labels.itemTypes[p.itemType] || p.key; }
+  function byline(p) {
+    const c = p.creators[0];
+    const author = c ? [c.lastName || c.name || c.firstName, (p.creatorCount ?? p.creators.length)>1 ? "等" : ""].filter(Boolean).join(" ") : "";
+    const f = p.fields;
+    return [author,year(p),clean(f.publicationTitle || f.proceedingsTitle || f.university || "")].filter(Boolean).join(" · ") || data.labels.itemTypes[p.itemType];
+  }
+  function sorted(a,b) {
+    const tie = () => collator.compare(title(a),title(b)) || a.key.localeCompare(b.key);
+    if (state.sort==="title") return tie();
+    if (state.sort==="year") return year(b).localeCompare(year(a)) || tie();
+    return b.dateAdded.localeCompare(a.dateAdded) || a.key.localeCompare(b.key);
+  }
+  function renderTree() {
+    const tree=$("tree");
+    const top=tree.scrollTop;
+    tree.hidden=!state.tree || !!state.record;
+    $("scope").setAttribute("aria-expanded",String(!tree.hidden));
+    if (tree.hidden) return;
+    const draw=key=>{
+      const c=folders.get(key), item=el("li"), row=el("div","tree-row");
+      if (children.get(key).length) {
+        const expanded=state.expanded.has(key);
+        const toggle=btn("","toggle",()=>{
+          if (expanded) state.expanded.delete(key); else state.expanded.add(key);
+          renderTree();
+          tree.querySelector('[data-branch="'+key+'"]')?.focus({preventScroll:true});
+        });
+        toggle.dataset.branch=key;
+        toggle.setAttribute("aria-expanded",String(expanded));
+        toggle.setAttribute("aria-label",(expanded ? "折叠" : "展开")+c.name);
+        toggle.append(el("i","chevron")); row.append(toggle);
+      }
+      const node=btn("","node",()=>chooseFolder(key));
+      node.dataset.collection=key;
+      if (key===state.folder) node.setAttribute("aria-current","true");
+      node.append(el("i","folder"),el("span","",c.name));
+      row.append(node);
+      if (key === root && branchKeys.length) {
+        row.classList.add("tree-root-row");
+        const allExpanded = branchKeys.every(branchKey => state.expanded.has(branchKey));
+        const bulkToggle = btn(allExpanded ? "全部收起" : "全部展开", "tree-bulk", () => {
+          state.expanded = allExpanded ? new Set() : new Set(branchKeys);
+          renderTree();
+          $("tree-expand-all").focus({preventScroll:true});
+        });
+        bulkToggle.id = "tree-expand-all";
+        row.append(bulkToggle);
+      }
+      item.append(row);
+      if (state.expanded.has(key) && children.get(key).length) {
+        const list=el("ul"); for (const child of children.get(key)) list.append(draw(child)); item.append(list);
+      }
+      return item;
+    };
+    const treeList=el("ul"); treeList.append(draw(root)); tree.replaceChildren(treeList); tree.scrollTop=top;
+  }
+  function revealFolder(key) {
+    for (let c=folders.get(key); c?.parentCollection; c=folders.get(c.parentCollection)) state.expanded.add(c.parentCollection);
+  }
+  function chooseFolder(key,resetFilters=false) {
+    const previous=state.folder;
+    state.folder=key;
+    state.recursive=data.live && key===root;
+    state.tags.clear(); state.tagOpen=false;
+    if (resetFilters) {state.query=""; $("query").value="";}
+    state.record=null; state.page=0; state.listTop=0; state.tree=true;
+    revealFolder(key);
+    if (previous!==key) passageView.resetScope();
+    showList();
+    $("tree").querySelector('[data-collection="'+key+'"]')?.focus({preventScroll:true});
+  }
+  let tagRequest=0, tagPageCache=null;
+  async function renderTagOptions() {
+    const ticket=++tagRequest, area=$("tag-options");
+    $("tags").hidden=!state.tagOpen;
+    $("filter").setAttribute("aria-expanded",String(state.tagOpen));
+    if (!state.tagOpen) return;
+    const words=normal($("tag-query").value.trim());
+    const counts=new Map();
+    let total;
+    if (data.live) {
+      const params={op:"tags",collection:state.folder,query:state.query,text:words};
+      const id=JSON.stringify(params);
+      if (tagPageCache?.id!==id) {
+        tagPageCache={id,rows:[],total:Infinity};area.replaceChildren(el("span","counter","正在读取标签…"));
+      }
+      try {
+        while (tagPageCache.rows.length<Math.min(state.tagLimit,tagPageCache.total)) {
+          const reply=await chat.request({...params,page:Math.floor(tagPageCache.rows.length/60)});
+          if (ticket!==tagRequest) return;
+          tagPageCache.rows.push(...reply.tags);tagPageCache.total=reply.total;
+          if (!reply.tags.length) break;
+        }
+      } catch(error) {
+        if (ticket===tagRequest) area.replaceChildren(el("span","counter",error.message),btn("重试","",renderTagOptions));
+        return;
+      }
+      total=tagPageCache.total;
+      for (const [tag,n] of tagPageCache.rows.slice(0,state.tagLimit)) counts.set(tag,n);
+    } else {
+      const tally=new Map();
+      for (const p of state.matches) for (const t of new Set(tagsOf(p))) tally.set(t,(tally.get(t)||0)+1);
+      const tags=[...tally].filter(([t])=>normal(t).includes(words)).sort(([a,n],[b,m])=>m-n||collator.compare(a,b));
+      total=tags.length;
+      for (const [tag,n] of tags.slice(0,state.tagLimit)) counts.set(tag,n);
+    }
+    const pos=area.scrollTop;area.replaceChildren();
+    for (const [tag,n] of counts) {
+      const button=btn(tag+" · "+n,"",()=>toggleTag(tag));
+      button.dataset.tag=tag;button.setAttribute("aria-pressed",String(state.tags.has(tag)));area.append(button);
+    }
+    if (total>state.tagLimit) area.append(btn("显示更多（共 "+total+" 个）","",()=>{state.tagLimit+=60;renderTagOptions();}));
+    if (!total) area.append(el("span","counter","没有匹配的标签"));
+    area.scrollTop=pos;
+  }
+  function toggleTag(tag) {
+    if (state.tags.has(tag)) state.tags.delete(tag); else state.tags.add(tag);
+    state.page=0; updateList(true);
+  }
+  function results() {
+    const bits=normal(state.query.trim()).split(/\s+/).filter(Boolean);
+    const force=Boolean(bits.length || state.tags.size);
+    const recursively=force || state.recursive || (data.live && state.folder===root);
+    $("descendants").checked=recursively && !!children.get(state.folder).length;
+    $("descendants").disabled=force || !children.get(state.folder).length || (data.live && state.folder===root);
+    if (data.live) return;
+    const searchScope = branch.get(state.folder);
+    const listScope = recursively ? searchScope : direct.get(state.folder);
+    // The tag picker includes descendants, so a tag found only in a child remains selectable.
+    state.matches=[...searchScope].filter(k=>bits.every(b=>searchText.get(k).includes(b))).map(k=>papers.get(k));
+    state.results=state.matches.filter(p=>listScope.has(p.key) && [...state.tags].every(t=>tagsOf(p).includes(t))).sort(sorted);
+  }
+  let listRequest=0, listTimer;
+  function currentPage(page) {
+    if (state.folder===root && !state.query.trim() && !state.tags.size && state.sort==="added" && !page) {
+      return data.firstPage;
+    }
+    return chat.request({op:"list",collection:state.folder,recursive:state.recursive,query:state.query,
+      tags:[...state.tags].sort(),sort:state.sort,page});
+  }
+  function rememberPage(page) {
+    for (const p of page.items) if (!papers.get(p.key)?.notes) papers.set(p.key,p);
+    state.results=page.items; state.page=page.page; state.total=page.total;
+  }
+  async function updateList(resetScroll) {
+    const ticket=++listRequest;
+    clearTimeout(listTimer);
+    results();
+    if (data.live) {
+      try {
+        const pending=currentPage(state.page);
+        if (pending instanceof Promise || typeof pending?.then==="function") {
+          $("results").replaceChildren(el("li","nothing","正在读取论文…"));
+          $("page-range").textContent="";$("result-count").textContent="";
+          $("next").disabled=$("previous").disabled=true;
+        }
+        const page=await pending;
+        if (ticket!==listRequest) return;
+        rememberPage(page);
+      } catch (error) {
+        if (ticket===listRequest) $("results").replaceChildren(el("li","nothing",error.message),btn("重试","softbutton",()=>updateList(true)));
+        return;
+      }
+    } else {
+      state.total=state.results.length;
+      state.page=Math.min(state.page, Math.max(0,Math.ceil(state.total/pageSize)-1));
+    }
+    const total=state.total, start=state.page*pageSize, end=Math.min(start+pageSize,total);
+    const parent=folders.get(state.folder).parentCollection;
+    $("crumb").hidden=!parent; $("crumb").textContent=parent ? paths.get(parent) : "";
+    $("folder-title").textContent=folders.get(state.folder).name;
+    $("result-count").textContent=total+" 条";
+    $("chips").replaceChildren(...[...state.tags].map(t=>btn(t+" ×","chip",()=>toggleTag(t))));
+    $("previous").disabled=start===0; $("next").disabled=end===total;
+    $("page-range").textContent=total ? (start+1)+"–"+end+" / "+total : "0 条";
+    const rows=$("results"),frag=document.createDocumentFragment();
+    for (const p of data.live ? state.results : state.results.slice(start,end)) {
+      const item=el("li","row"),label=el("label","pick"),check=el("input");
+      check.type="checkbox";check.checked=picked.has(p.key);check.dataset.pick=p.key;
+      check.setAttribute("aria-label","选中 "+title(p));
+      check.addEventListener("change",()=>pick(p.key,check.checked));
+      label.append(check);
+      const open=btn("","open-record",()=>openRecord(p.key));
+      open.dataset.open=p.key;
+      open.append(el("span","paper-title",title(p)),el("span","paper-byline",byline(p)),el("i","chevron"));
+      item.append(label,open); frag.append(item);
+    }
+    if (!total) {
+      const hasChildren=children.get(state.folder).length;
+      const msg=!state.query && !state.tags.size && hasChildren && !state.recursive ? "本集合没有直接收录的条目。勾选「包含子集合」可查看下级文献。" : "没有符合条件的条目。";
+      frag.append(el("li","nothing",msg));
+    }
+    rows.replaceChildren(frag); if (resetScroll) $("result-scroll").scrollTop=0;
+    renderTagOptions(); footer();
+  }
+  function pick(key,yes) {
+    if (yes) {if (!picked.has(key)) picked.set(key,new Set(draft.get(key) || []));} else picked.delete(key);
+    footer();
+  }
+  function footer(message) {
+    $("record-pick").hidden=!state.record;
+    $("record-backup").checked=picked.has(state.record);
+    const passages=mode==="passages" && !state.record;
+    const count=passages ? selectedHits.size : picked.size;
+    $("pick-count").textContent=message || (count ? "已选 "+count+(passages ? " 段" : " 条") : state.record ? "" : passages ? "勾选要引用的原文段落" : "勾选要引用的文献");
+    $("add").disabled=state.record ? !papers.has(state.record) : !count;
+    $("add").textContent=state.record ? "引用本条" : passages ? "引用所选段落" : "加入提问";
+  }
+  function showList() {
+    $("library").hidden=mode!=="papers"; $("record-pane").hidden=true;
+    $("passage-view").hidden=mode!=="passages"; $("modes").hidden=false;
+    $("mode-papers").setAttribute("aria-pressed",String(mode==="papers"));
+    $("mode-passages").setAttribute("aria-pressed",String(mode==="passages"));
+    renderTree();
+    if (mode==="papers") {updateList(false);$("result-scroll").scrollTop=state.listTop;}
+    else {passageView.refreshSelection();footer();}
+  }
+  function returnToList() {
+    const key=state.record; state.record=null;
+    showList();
+    if (mode==="passages") {
+      $("passage-view").querySelector('[data-passage-paper="'+key+'"]')?.focus({preventScroll:true});
+      return;
+    }
+    const row=$("results").querySelector('[data-open="'+key+'"]');
+    if (row) {
+      row.focus({preventScroll:true});
+      const bounds=row.getBoundingClientRect(), viewport=$("result-scroll").getBoundingClientRect();
+      if (bounds.top<viewport.top || bounds.bottom>viewport.bottom) row.scrollIntoView({block:"nearest"});
+    }
+  }
+  async function openRecord(key, initialTab) {
+    let p=papers.get(key); if (!p && !data.live) return;
+    if (!state.record && mode==="papers") state.listTop=$("result-scroll").scrollTop;
+    state.record=key;
+    $("workspace").classList.remove("show-draft"); $("library").hidden=true; renderTree();
+    const pane=$("record-pane"); pane.hidden=false; pane.scrollTop=0;
+    $("passage-view").hidden=true; $("modes").hidden=true;
+    if (data.live && !p?.notes) {
+      const loading=el("p","zr-empty","正在读取条目…");
+      const back=btn("‹  返回列表","zr-back",returnToList);
+      pane.replaceChildren(back,loading);
+      footer();
+      try {
+        p=await chat.request({op:"item",key});
+        if (state.record!==key) return;
+        papers.set(key,p);
+      } catch (error) {
+        if (state.record===key) {
+          loading.textContent=error.message;
+          pane.append(btn("重试","softbutton",()=>openRecord(key,initialTab)));
+        }
+        return;
+      }
+    }
+    const rowIndex=mode==="papers" ? state.results.findIndex(item=>item.key===key) : -1;
+    const index=rowIndex<0 ? -1 : rowIndex+(data.live ? state.page*pageSize : 0);
+    async function adjacent(nextIndex) {
+      const tab=pane.querySelector('[aria-selected="true"][data-record-tab]')?.dataset.recordTab;
+      const nextPage=Math.floor(nextIndex/pageSize);
+      if (state.page!==nextPage) {
+        if (data.live) {
+          const ticket=++listRequest;
+          try {
+            const page=await currentPage(nextPage);
+            if (state.record!==key || listRequest!==ticket) return;
+            rememberPage(page);
+          } catch(error){footer(error.message);return;}
+        }
+        state.page=nextPage;state.listTop=0;
+      }
+      const next=state.results[data.live ? nextIndex%pageSize : nextIndex];
+      if (next) openRecord(next.key,tab);
+    }
+    window.renderZoteroRecord(pane,p,{
+      backLabel:mode==="passages" ? "段落结果" : "论文列表",
+      labels:data.labels,fieldOrder:data.fieldOrder,paths,selectedNotes:new Set(picked.get(key) || draft.get(key) || []),
+      onPrevious:index>0 ? ()=>adjacent(index-1) : null,
+      onNext:index>=0 && index+1<state.total ? ()=>adjacent(index+1) : null,
+      positionLabel:index>=0 ? (index+1)+" / "+state.total : "",
+      onBack:returnToList,
+      onCollection:folder=>{mode="papers";chooseFolder(folder,true);},
+      onTag:tag=>{
+        mode="papers";
+        state.record=null; state.query=""; $("query").value=""; state.tags=new Set([tag]);
+        state.page=0; state.listTop=0; showList();
+      },
+      onNote:(note,checked)=>{
+        const notes=picked.get(key) || new Set(draft.get(key) || []);
+        if (checked) notes.add(note); else notes.delete(note);
+        picked.set(key,notes);footer();
+      }
+    });
+    if (initialTab) pane.querySelector('[data-record-tab="'+initialTab+'"]')?.click();
+    footer();
+  }
+  function renderDraft() {
+    const list=$("draft-refs"); list.replaceChildren();
+    $("copy-fallback").hidden=true;
+    for (const [key,notes] of draft) {
+      const p=papers.get(key), row=el("div","draft-item");
+      const name=btn(title(p),"name",()=>openRecord(key));
+      name.append(el("small","",[p.fields.DOI,key,notes.size ? notes.size+" 条笔记" : ""].filter(Boolean).join(" · ")));
+      const remove=btn("移除","small-btn",()=>{draft.delete(key); renderDraft();});
+      row.append(name,remove); list.append(row);
+    }
+    for (const [id,hit] of quotedHits) {
+      const box=el("article","quote-card"), header=el("div","quote-head");
+      header.append(btn(title(papers.get(hit.itemKey)),"name",()=>openRecord(hit.itemKey)),btn("移除","small-btn",()=>{quotedHits.delete(id);renderDraft();}));
+      const details=el("details"), cue=el("summary","",["原文段落",hitLocation(hit),hit.itemKey].filter(Boolean).join(" · "));
+      details.append(cue,el("blockquote","",hit.text)); box.append(header,details); list.append(box);
+    }
+    const total=draft.size+quotedHits.size;
+    $("ref-count").textContent=total+" 条引用"; $("show-draft").textContent=total ? "草稿 ("+total+")" : "草稿";
+    $("copy-draft").hidden=!total;
+  }
+  function addToDraft() {
+    if (chat) {
+      const passages=mode==="passages" && !state.record;
+      const keys=state.record ? [state.record] : [...picked.keys()];
+      const selectedPapers=passages ? [] : keys.map(key=>[key,picked.get(key) || new Set()]);
+      const selection=citationText(selectedPapers,passages ? selectedHits.values() : []);
+      if (!selection) return;
+      try {
+        chat.cite(selection);
+      } catch (error) {
+        footer(error.message);
+        return;
+      }
+      const count=passages ? selectedHits.size : keys.length;
+      if (passages) {selectedHits.clear();passageView.refreshSelection();}
+      else {for (const key of keys) picked.delete(key);if (!state.record) updateList(false);}
+      footer("已加入当前输入框 · "+count+(passages ? " 段" : " 条"));
+      return;
+    }
+    if (mode==="passages" && !state.record) {
+      const added=selectedHits.size;
+      for (const [id,hit] of selectedHits) quotedHits.set(id,hit);
+      selectedHits.clear(); renderDraft(); passageView.refreshSelection();
+      footer("已加入草稿 · "+added+" 段"); return;
+    }
+    const keys=state.record ? [state.record] : [...picked.keys()];
+    for (const key of keys) {
+      draft.set(key,new Set(picked.get(key) || draft.get(key) || [])); picked.delete(key);
+    }
+    renderDraft();
+    if (!state.record) updateList(false);
+    footer("已加入草稿 · "+keys.length+" 条");
+  }
+  function draftText() {
+    return [$("draft-text").value.trim(),citationText(draft,quotedHits.values())].filter(Boolean).join("\n\n");
+  }
+  function citationText(selectedPapers,passages) {
+    const chunks=[];
+    for (const [key,notes] of selectedPapers) {
+      const p=papers.get(key);
+      chunks.push([title(p), p.fields.DOI, "Zotero "+key].filter(Boolean).join(" · "));
+      for (const note of p.notes || []) if (notes.has(note.key)) chunks.push("笔记 "+note.key+"\n"+note.text);
+    }
+    for (const hit of passages) {
+      const p=papers.get(hit.itemKey);
+      const source=[p ? title(p) : hit.title,p?.fields.DOI || hit.doi,"Zotero "+hit.itemKey,hitLocation(hit),"段落 "+hit.id].filter(Boolean).join(" · ");
+      chunks.push(source+"\n"+hit.text.split("\n").map(line=>"> "+line).join("\n"));
+    }
+    return chunks.filter(Boolean).join("\n\n");
+  }
+  function enableSidebarResize() {
+    const workspace = $("workspace"), divider = $("workspace-divider"), wideButton = $("wide");
+    const desktop = matchMedia("(min-width: 760px)");
+    const minSidebar = 320, minChat = 240;
+    let preferredWidth = null, displayedWidth = 0, wide = false, drag = null;
+
+    const maxSidebar = () => workspace.clientWidth - divider.offsetWidth - minChat;
+    const clampWidth = width => Math.round(Math.min(maxSidebar(), Math.max(minSidebar, width)));
+    function renderWidth() {
+      if (!desktop.matches) return;
+      const normal = preferredWidth ?? Math.min(580, Math.max(410, workspace.clientWidth * 0.44));
+      const widePreset = Math.max(520, workspace.clientWidth * 0.63, normal + 100);
+      displayedWidth = clampWidth(wide ? widePreset : normal);
+      workspace.style.setProperty("--sidebar-width", displayedWidth + "px");
+      workspace.classList.toggle("wide", wide);
+      wideButton.textContent = wide ? "恢复侧栏" : "加宽阅读";
+      wideButton.setAttribute("aria-pressed", String(wide));
+      wideButton.disabled = !wide && displayedWidth >= maxSidebar();
+      divider.setAttribute("aria-valuemin", String(minSidebar));
+      divider.setAttribute("aria-valuemax", String(maxSidebar()));
+      divider.setAttribute("aria-valuenow", String(displayedWidth));
+      divider.setAttribute("aria-valuetext", displayedWidth + " 像素");
+    }
+    function setManualWidth(width) {
+      wide = false;
+      preferredWidth = clampWidth(width);
+      renderWidth();
+    }
+    function resetWidth() {
+      wide = false;
+      preferredWidth = null;
+      renderWidth();
+    }
+    function endDrag(event) {
+      if (!drag || (event && event.pointerId !== drag.id)) return;
+      const id = drag.id;
+      drag = null;
+      workspace.classList.remove("is-resizing");
+      if (divider.hasPointerCapture(id)) divider.releasePointerCapture(id);
+    }
+    divider.addEventListener("pointerdown", event => {
+      if (!desktop.matches || !event.isPrimary || event.button !== 0) return;
+      drag = {id:event.pointerId, startX:event.clientX, width:displayedWidth, moved:false};
+      divider.setPointerCapture(event.pointerId);
+      divider.focus({preventScroll:true});
+      workspace.classList.add("is-resizing");
+    });
+    divider.addEventListener("pointermove", event => {
+      if (!drag || event.pointerId !== drag.id || !desktop.matches) return;
+      const delta = drag.startX - event.clientX;
+      if (!delta && !drag.moved) return;
+      drag.moved = true;
+      setManualWidth(drag.width + delta);
+    });
+    for (const event of ["pointerup","pointercancel","lostpointercapture"]) divider.addEventListener(event, endDrag);
+    divider.addEventListener("dblclick", resetWidth);
+    divider.addEventListener("keydown", event => {
+      if (!desktop.matches || event.altKey || event.ctrlKey || event.metaKey) return;
+      const step = event.shiftKey ? 64 : 16;
+      switch (event.key) {
+        case "ArrowLeft": setManualWidth(displayedWidth + step); break;
+        case "ArrowRight": setManualWidth(displayedWidth - step); break;
+        case "Home": setManualWidth(minSidebar); break;
+        case "End": setManualWidth(maxSidebar()); break;
+        case "Enter": resetWidth(); break;
+        default: return;
+      }
+      event.preventDefault();
+    });
+    wideButton.addEventListener("click", () => { wide = !wide; renderWidth(); });
+    desktop.addEventListener("change", () => { if (!desktop.matches) endDrag(); renderWidth(); });
+    new ResizeObserver(renderWidth).observe(workspace);
+    renderWidth();
+  }
+  $("scope").onclick=()=>{if (state.record) {state.tree=true; returnToList();} else {state.tree=!state.tree;renderTree();}};
+  function setMode(next) {
+    if (mode==="papers" && !state.record) state.listTop=$("result-scroll").scrollTop;
+    mode=next;state.record=null;showList();
+  }
+  $("mode-papers").onclick=()=>setMode("papers");
+  $("mode-passages").onclick=()=>setMode("passages");
+  $("copy-draft").onclick=async ()=>{
+    const text=draftText();
+    try {
+      await navigator.clipboard.writeText(text);
+      $("ref-count").textContent="带引用的草稿已复制";
+    } catch {
+      const field=$("copy-fallback");
+      field.hidden=false; field.value=text; field.focus(); field.select();
+      $("ref-count").textContent="已选中草稿，可手动复制";
+    }
+  };
+  if (chat) {
+    document.documentElement.dataset.inChat="";
+    const close=btn("关闭","textbutton",chat.close);
+    close.id="close-zotero";close.setAttribute("aria-label","关闭 Zotero 侧栏");
+    $("scope").parentElement.append(close);
+    document.addEventListener("keydown",e=>{if(e.key==="Escape" && !e.defaultPrevented) chat.close();});
+  } else enableSidebarResize();
+  $("back-library").onclick=()=>$("workspace").classList.remove("show-draft");
+  $("show-draft").onclick=()=>$("workspace").classList.add("show-draft");
+  $("query").oninput=e=>{
+    state.query=e.target.value;state.page=0;
+    if (!data.live) {updateList(true);return;}
+    ++listRequest;clearTimeout(listTimer);
+    listTimer=setTimeout(()=>updateList(true),160);
+  };
+  $("sort").onchange=e=>{state.sort=e.target.value;state.page=0;updateList(true);};
+  $("descendants").onchange=e=>{state.recursive=e.target.checked;state.page=0;updateList(true);};
+  $("filter").onclick=()=>{state.tagOpen=!state.tagOpen;state.tagLimit=60;$("tag-query").value="";renderTagOptions();if(state.tagOpen)$("tag-query").focus();};
+  $("tag-query").oninput=()=>{state.tagLimit=60;renderTagOptions();};
+  $("previous").onclick=()=>{if(state.page>0){state.page--;updateList(true);}};
+  $("next").onclick=()=>{if((state.page+1)*pageSize<state.total){state.page++;updateList(true);}};
+  $("record-backup").onchange=e=>{
+    pick(state.record,e.target.checked);
+    if (!e.target.checked) openRecord(state.record);
+  };
+  $("add").onclick=addToDraft;
+  showList();
+  function openHash() {
+    const params=new URLSearchParams(location.hash.slice(1)), key=params.get("item");
+    if (params.get("mode")==="passages" && !key) {setMode("passages");return;}
+    if (!papers.has(key) && !(data.live && /^[A-Z0-9]{8}$/.test(key || ""))) return;
+    const index=state.results.findIndex(p=>p.key===key);
+    if (index>=0) state.page=Math.floor(index/pageSize);
+    const tab=params.get("tab");
+    openRecord(key,["abstract","fields","notes","attachments"].includes(tab) ? tab : null);
+  }
+  window.addEventListener("hashchange",openHash); openHash();
+})();
+</script></body></html>
