@@ -1,11 +1,13 @@
 import io
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
-from open_webui.utils.rainy_chat_attachments import Expired, InvalidDestination, NotFound, Store, TooLarge, TTL_SECONDS
+from open_webui.utils.rainy_chat_attachments import Expired, InboxUnavailable, NotFound, Store, TooLarge, TTL_SECONDS
 
 
 class AttachmentStoreTest(unittest.TestCase):
@@ -54,7 +56,7 @@ class AttachmentStoreTest(unittest.TestCase):
         with self.assertRaises(Expired):
             self.store.open_for_read(record.id, 'user-a', 'rainy-workspace')
         with self.assertRaises(Expired):
-            self.store.save(record.id, 'user-a', 'rainy-workspace', self.project, project_root=self.project)
+            self.store.save_to_inbox(record.id, 'user-a', 'rainy-workspace', self.home / 'exchange')
         self.assertEqual(self.store.cleanup(), 1)
         self.assertFalse(record.path.exists())
         self.assertEqual(source.read(), b'test')
@@ -63,26 +65,37 @@ class AttachmentStoreTest(unittest.TestCase):
         with self.assertRaises(NotFound):
             self.store.get_path(record.path, 'user-a', 'rainy-workspace')
 
-    def test_save_creates_editable_copy_without_overwriting_or_following_outside_destination(self):
-        record = self.put()
-        existing = self.project / record.name
-        existing.write_bytes(b'existing')
-        copy = self.store.save(record.id, 'user-a', 'rainy-workspace', '.', project_root=self.project)
-        self.assertEqual(copy, self.project / 'figure (2).png')
-        self.assertEqual(existing.read_bytes(), b'existing')
-        self.assertEqual(copy.read_bytes(), b'test')
-        copy.write_bytes(b'edited')
+    def test_send_to_inbox_passes_only_the_authorized_payload(self):
+        exchange = self.home / 'exchange'
+        record = self.put(name='.' + '图' * 81 + '.png')
+
+        def intake(command, *, pass_fds, **_):
+            self.assertEqual(command[1:-1], ['-exchange-dir', str(exchange), 'put', 'inbox'])
+            source = Path(command[-1])
+            self.assertEqual(source.parent, Path('/proc/self/fd') / str(pass_fds[0]))
+            self.assertTrue(source.name.startswith('_.图'))
+            self.assertTrue(source.name.endswith('.png'))
+            self.assertLessEqual(len(source.name.encode()), 240)
+            self.assertEqual(source.read_bytes(), b'test')
+            self.assertEqual(source.stat().st_ino, record.path.stat().st_ino)
+            return subprocess.CompletedProcess(command, 0, stdout=f'{exchange}/inbox/1203/figure (2).png\n')
+
+        with patch('open_webui.utils.rainy_chat_attachments.subprocess.run', side_effect=intake) as run:
+            with self.assertRaises(NotFound):
+                self.store.save_to_inbox(record.id, 'user-b', 'rainy-workspace', exchange)
+            run.assert_not_called()
+            saved = self.store.save_to_inbox(record.id, 'user-a', 'rainy-workspace', exchange)
+        self.assertEqual(saved, exchange / 'inbox/1203/figure (2).png')
+        self.assertEqual(list(record.path.parent.parent.glob('.inbox-*')), [])
         self.assertEqual(record.path.read_bytes(), b'test')
 
-        outside = self.home / 'outside'
-        outside.mkdir()
-        (self.project / 'outside').symlink_to(outside, target_is_directory=True)
-        with self.assertRaises(InvalidDestination):
-            self.store.save(record.id, 'user-a', 'rainy-workspace', 'outside', project_root=self.project)
-        self.assertEqual(list(outside.iterdir()), [])
-        self.now += TTL_SECONDS
-        self.assertEqual(self.store.cleanup(), 1)
-        self.assertEqual(copy.read_bytes(), b'edited')
+    def test_failed_inbox_intake_cleans_up_the_temporary_link(self):
+        record = self.put()
+        with patch('open_webui.utils.rainy_chat_attachments.subprocess.run', side_effect=FileNotFoundError):
+            with self.assertRaises(InboxUnavailable):
+                self.store.save_to_inbox(record.id, 'user-a', 'rainy-workspace', self.home / 'exchange')
+        self.assertEqual(list(record.path.parent.parent.glob('.inbox-*')), [])
+        self.assertEqual(record.path.read_bytes(), b'test')
 
     def test_forged_links_do_not_read_or_delete_outside_store(self):
         record = self.put()

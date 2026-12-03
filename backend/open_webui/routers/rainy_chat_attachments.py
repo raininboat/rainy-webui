@@ -9,7 +9,6 @@ from urllib.parse import quote, unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
@@ -20,7 +19,7 @@ from open_webui.utils.machines import find_machine_connection, get_machine_url, 
 from open_webui.utils.rainy_chat_attachments import (
     ROOT,
     Expired,
-    InvalidDestination,
+    InboxUnavailable,
     InvalidName,
     NotFound,
     Store,
@@ -30,7 +29,7 @@ from open_webui.utils.rainy_chat_attachments import (
 MACHINE_ID = 'rainy-workspace'
 LOCAL_ENDPOINTS = {'http://127.0.0.1:17861', 'http://localhost:17861', 'http://[::1]:17861'}
 INLINE_TYPES = {'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp', 'image/avif'}
-PROJECT_ROOT = Path(os.getenv('RAINY_CHAT_ATTACHMENTS_PROJECT_ROOT', Path.home() / 'workspace/research'))
+EXCHANGE_DIR = Path(os.getenv('RAINY_CHAT_ATTACHMENTS_EXCHANGE_DIR', Path.home() / 'workspace/research/oss-exchange'))
 store = Store(Path(os.getenv('RAINY_CHAT_ATTACHMENTS_ROOT', ROOT)))
 
 router = APIRouter()
@@ -81,7 +80,7 @@ async def stage_chat_attachment(request: Request, machine_id: str, user=Depends(
             raise HTTPException(413, '附件超过聊天上传大小限制。') from error
         except InvalidName as error:
             raise HTTPException(400, '附件文件名无效。') from error
-    return {**result.as_dict(), 'project_root': str(PROJECT_ROOT)}
+    return result.as_dict()
 
 
 def unavailable(error):
@@ -125,29 +124,18 @@ async def get_chat_attachment(
     return await asyncio.to_thread(read_content, attachment_id, user.id, machine_id, download)
 
 
-class SaveAttachmentForm(BaseModel):
-    directory: str | None = Field(default=None, max_length=4096)
-
-
 @router.post('/{machine_id}/chat-attachments/{attachment_id}/save')
 async def save_chat_attachment(
-    request: Request, machine_id: str, attachment_id: str, form: SaveAttachmentForm, user=Depends(get_verified_user)
+    request: Request, machine_id: str, attachment_id: str, user=Depends(get_verified_user)
 ):
     await authorize_machine(request, user, machine_id)
     await require_upload_permission(user)
     try:
-        path = await asyncio.to_thread(
-            store.save,
-            attachment_id,
-            user.id,
-            machine_id,
-            Path(form.directory) if form.directory else PROJECT_ROOT,
-            project_root=PROJECT_ROOT,
-        )
+        path = await asyncio.to_thread(store.save_to_inbox, attachment_id, user.id, machine_id, EXCHANGE_DIR)
     except NotFound as error:
         raise unavailable(error) from error
-    except InvalidDestination as error:
-        raise HTTPException(400, '请选择工作区里已有且可写的项目目录。') from error
+    except InboxUnavailable as error:
+        raise HTTPException(503, '暂时无法存入收件箱，请稍后重试。') from error
     return {'path': str(path), 'name': path.name}
 
 

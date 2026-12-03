@@ -1062,16 +1062,6 @@
 		try {
 			if (fileItem.rainy_staging) {
 				const attachment = await stageRainyAttachment(localStorage.token, fileItem.file);
-				const currentDirectory =
-					machineContext?.machineId === RAINY_ATTACHMENT_MACHINE
-						? machineContext.currentDirectory
-						: null;
-				const projectRoot = attachment.project_root;
-				const projectDirectory =
-					projectRoot &&
-					(currentDirectory === projectRoot || currentDirectory?.startsWith(projectRoot + '/'))
-						? currentDirectory
-						: null;
 				Object.assign(fileItem, {
 					status: 'uploaded',
 					session_id: null,
@@ -1083,7 +1073,6 @@
 					url: attachment.path,
 					content_type: attachment.content_type || fileItem.file.type || 'application/octet-stream',
 					expires_at: attachment.expires_at,
-					project_directory: projectDirectory,
 					file: ''
 				});
 				delete fileItem.rainy_staging;

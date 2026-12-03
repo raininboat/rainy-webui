@@ -5,7 +5,6 @@ export const RAINY_ATTACHMENT_MACHINE = 'rainy-workspace';
 type AttachmentReference = {
 	machine_id: string;
 	attachment_id: string;
-	project_directory?: string | null;
 };
 
 type StagedAttachment = {
@@ -15,7 +14,6 @@ type StagedAttachment = {
 	size: number;
 	content_type: string;
 	expires_at: number;
-	project_root?: string;
 };
 
 const collectionUrl = (machine: string) =>
@@ -60,18 +58,14 @@ export const stageRainyAttachment = async (token: string, file: File) => {
 	return data as StagedAttachment;
 };
 
-export const saveRainyAttachment = async (token: string, item: AttachmentReference) => {
+export const saveRainyAttachmentToInbox = async (token: string, item: AttachmentReference) => {
 	const response = await fetch(rainyAttachmentUrl(item, 'save'), {
 		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${token}`,
-			'Content-Type': 'application/json'
-		},
-		body: JSON.stringify(item.project_directory ? { directory: item.project_directory } : {})
+		headers: { Authorization: `Bearer ${token}` }
 	});
 	const data = await response.json().catch(() => ({}));
-	if (!response.ok || typeof data.path !== 'string') {
-		throw new Error(typeof data.detail === 'string' ? data.detail : '保存附件失败。');
+	if (!response.ok || typeof data.path !== 'string' || typeof data.name !== 'string') {
+		throw new Error(typeof data.detail === 'string' ? data.detail : '存入收件箱失败。');
 	}
-	return data.path as string;
+	return { path: data.path as string, name: data.name as string };
 };
