@@ -1,11 +1,8 @@
 name: Rainy WebUI builds
 
 on:
-  schedule:
-    - cron: '15 17 * * *'
   push:
-    branches: [dev, main]
-  workflow_dispatch:
+    branches: [main, ci/dev]
 
 permissions:
   contents: read
@@ -15,7 +12,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: rainy-webui-${{ github.event_name == 'push' && github.ref_name == 'main' && 'main' || 'dev' }}
+  group: rainy-webui-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -24,13 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      APP_BUILD_CHANNEL: ${{ github.event_name == 'push' && github.ref_name == 'main' && 'main' || 'dev' }}
+      APP_BUILD_CHANNEL: ${{ github.ref_name == 'main' && 'main' || 'dev' }}
       ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       CYPRESS_INSTALL_BINARY: '0'
     steps:
       - uses: actions/checkout@v5.1.0
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/dev' }}
+          ref: ${{ github.sha }}
           fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v5.0.0
@@ -46,8 +43,8 @@ jobs:
         id: candidate
         run: |
           commit=$(git rev-parse HEAD)
+          test "$commit" = "$GITHUB_SHA"
           if [[ "$APP_BUILD_CHANNEL" == main ]]; then
-            test "$commit" = "$GITHUB_SHA"
             read -r merge first_parent dev_parent extra < <(git rev-list --parents -n 1 HEAD)
             if [[ -z "$first_parent" || -z "$dev_parent" || -n "$extra" ]]; then
               echo "A formal build requires a two-parent main merge commit." >&2

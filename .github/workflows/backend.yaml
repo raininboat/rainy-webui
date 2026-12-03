@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Backend CI — Python formatting checks via Ruff and lock file check
-# Runs on pushes and PRs to main/dev when backend files change
+# Runs for release commits and Git-triggered candidates when backend files change
 # ─────────────────────────────────────────────────────────────────────────────
 name: Python CI
 
@@ -9,10 +9,10 @@ permissions:
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, ci/dev]
     paths: ['backend/**', 'pyproject.toml', 'uv.lock', '.github/workflows/backend.yaml']
   pull_request:
-    branches: [main, dev]
+    branches: [main]
     paths: ['backend/**', 'pyproject.toml', 'uv.lock', '.github/workflows/backend.yaml']
 
 concurrency:
