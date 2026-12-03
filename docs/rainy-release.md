@@ -4,6 +4,14 @@ The upstream starting point is Open WebUI v0.13.5,
 `926f826eaef6179c092a936eede6c7363e425975`. Keep local features as separate
 commits on top of upstream so future versions can be merged in Git.
 
+## Upstream synchronization
+
+Fetch from the read-only `upstream` remote and merge the selected upstream tag
+or commit into `dev` with `--no-ff`. Use `Merge upstream Open WebUI <tag-or-sha>`
+as the merge message. Preserve the original upstream commits, including their
+author identities and signatures. Resolve conflicts in the merge commit and
+test the resulting tree before release.
+
 ## Nightly and release branches
 
 | Branch | Role |
@@ -92,7 +100,7 @@ Codex or CI completes the checks relevant to a change before handing it off.
 | Area | Check on the isolated candidate |
 | --- | --- |
 | Composer | Select a Codex model on desktop and mobile. Change reasoning and Fast, reload, and verify the selected values are sent on the next turn. Check context and status display. |
-| Chat attachments | Upload via picker, paste and drop. Open the preview, save to the selected project, and verify expired attachments stop opening. Keep the site’s 24-hour attachment cleanup service in the deployment. |
+| Chat attachments | Upload via picker, paste and drop. Preview the attachment, save a copy to the Singapore-dated inbox, and verify the temporary original expires after 24 hours. |
 | Native sessions | Complete a normal turn and a turn with subagents. Disconnect then reconnect and confirm progress and final text continue. |
 | Zotero | Enable the site Function and toolbar, browse the live library, insert citations and selected passages, and open a PDF. Provision the private query data as described in the Zotero adapter README. Verify missing-PDF WebDAV recovery separately where the Zotero desktop extension is installed. |
 | Workbench | Use the existing SSO gateway/module-loading deployment and Open Terminal release. Verify browser login and session recovery, static frontend loading, and preview filenames. Test these with the new wheel before promotion. |

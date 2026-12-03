@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI là <a href="https://docs.openwebui.com/"><strong>ngôi nhà dành cho AI</strong></a>: một nền tảng tự lưu trữ, dễ mở rộng, dễ sử dụng và được thiết kế để hoạt động hoàn toàn ngoại tuyến. Kết nối mô hình cục bộ qua Ollama, dùng API tương thích với OpenAI cho các mô hình cục bộ và trên đám mây, hoặc thêm tác tử qua <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
@@ -125,7 +127,7 @@ Báo cáo lỗ hổng một cách riêng tư qua [GitHub Security Advisories](ht
 
 #### Giấy phép
 
-Bao gồm mã theo Open WebUI License, yêu cầu giữ nguyên thương hiệu Open WebUI, và các đóng góp trước đây theo giấy phép gốc tương ứng. Xem [LICENSE](./LICENSE) và [LICENSE_HISTORY](./LICENSE_HISTORY) để biết điều khoản và lịch sử.
+Bao gồm mã theo Open WebUI License, yêu cầu giữ nguyên thương hiệu Open WebUI, và các đóng góp trước đây theo giấy phép gốc tương ứng. Xem [LICENSE](../../LICENSE) và [LICENSE_HISTORY](../../LICENSE_HISTORY) để biết điều khoản và lịch sử.
 
 [Doanh nghiệp](https://docs.openwebui.com/enterprise) · [Tuyển dụng](https://careers.openwebui.com/) · [Tài trợ](https://github.com/sponsors/open-webui)
 

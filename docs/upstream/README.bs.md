@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI je <a href="https://docs.openwebui.com/"><strong>dom za AI</strong></a>: proširiva platforma jednostavna za korištenje, koju sami hostujete i koja može raditi potpuno offline. Povežite lokalne modele putem Ollame, koristite API-je kompatibilne s OpenAI-jem za lokalne modele i modele u oblaku ili dodajte agente putem protokola <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
@@ -125,7 +127,7 @@ Ranjivosti prijavite privatno putem [GitHub Security Advisories](https://github.
 
 #### Licenca
 
-Sadrži kod pod licencom Open WebUI License, koja zahtijeva očuvanje brenda Open WebUI, te ranije doprinose pod njihovim izvornim licencama. Uslove i historiju pogledajte u [LICENSE](./LICENSE) i [LICENSE_HISTORY](./LICENSE_HISTORY).
+Sadrži kod pod licencom Open WebUI License, koja zahtijeva očuvanje brenda Open WebUI, te ranije doprinose pod njihovim izvornim licencama. Uslove i historiju pogledajte u [LICENSE](../../LICENSE) i [LICENSE_HISTORY](../../LICENSE_HISTORY).
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Karijere](https://careers.openwebui.com/) · [Sponzorišite](https://github.com/sponsors/open-webui)
 

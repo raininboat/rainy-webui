@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI è <a href="https://docs.openwebui.com/"><strong>una casa per l’IA</strong></a>: una piattaforma self-hosted, estensibile e facile da usare, progettata per funzionare completamente offline. Collega modelli locali tramite Ollama, usa API compatibili con OpenAI per modelli locali e cloud oppure aggiungi agenti tramite <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
@@ -125,7 +127,7 @@ Segnala le vulnerabilità in privato tramite [GitHub Security Advisories](https:
 
 #### Licenza
 
-Include codice soggetto alla Open WebUI License, che richiede di mantenere il marchio Open WebUI, e contributi precedenti soggetti alle rispettive licenze originali. Consulta [LICENSE](./LICENSE) e [LICENSE_HISTORY](./LICENSE_HISTORY) per condizioni e cronologia.
+Include codice soggetto alla Open WebUI License, che richiede di mantenere il marchio Open WebUI, e contributi precedenti soggetti alle rispettive licenze originali. Consulta [LICENSE](../../LICENSE) e [LICENSE_HISTORY](../../LICENSE_HISTORY) per condizioni e cronologia.
 
 [Enterprise](https://docs.openwebui.com/enterprise) · [Lavora con noi](https://careers.openwebui.com/) · [Sostieni](https://github.com/sponsors/open-webui)
 

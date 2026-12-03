@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI คือ <a href="https://docs.openwebui.com/"><strong>บ้านสำหรับ AI</strong></a>: แพลตฟอร์มที่โฮสต์เองได้ ขยายความสามารถได้ ใช้งานง่าย และออกแบบให้ทำงานแบบออฟไลน์ได้ทั้งหมด เชื่อมต่อโมเดลภายในเครื่องผ่าน Ollama ใช้ API ที่เข้ากันได้กับ OpenAI สำหรับโมเดลภายในเครื่องและบนคลาวด์ หรือเพิ่มเอเจนต์ผ่าน <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a></p>
@@ -125,7 +127,7 @@ docker run -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-
 
 #### สัญญาอนุญาต
 
-มีโค้ดภายใต้ Open WebUI License ซึ่งกำหนดให้คงแบรนด์ Open WebUI ไว้ รวมถึงผลงานที่มีผู้ร่วมพัฒนาก่อนหน้านี้ภายใต้สัญญาอนุญาตเดิมของแต่ละส่วน ดูเงื่อนไขและประวัติได้ที่ [LICENSE](./LICENSE) และ [LICENSE_HISTORY](./LICENSE_HISTORY)
+มีโค้ดภายใต้ Open WebUI License ซึ่งกำหนดให้คงแบรนด์ Open WebUI ไว้ รวมถึงผลงานที่มีผู้ร่วมพัฒนาก่อนหน้านี้ภายใต้สัญญาอนุญาตเดิมของแต่ละส่วน ดูเงื่อนไขและประวัติได้ที่ [LICENSE](../../LICENSE) และ [LICENSE_HISTORY](../../LICENSE_HISTORY)
 
 [องค์กร](https://docs.openwebui.com/enterprise) · [ร่วมงานกับเรา](https://careers.openwebui.com/) · [สนับสนุนโครงการ](https://github.com/sponsors/open-webui)
 

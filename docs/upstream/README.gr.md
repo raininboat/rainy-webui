@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Το Open WebUI είναι <a href="https://docs.openwebui.com/"><strong>ένα σπίτι για την τεχνητή νοημοσύνη</strong></a>: μια επεκτάσιμη, εύχρηστη πλατφόρμα που φιλοξενείτε εσείς, σχεδιασμένη να λειτουργεί πλήρως εκτός σύνδεσης. Συνδέστε τοπικά μοντέλα μέσω του Ollama, χρησιμοποιήστε API συμβατά με το OpenAI για τοπικά μοντέλα και μοντέλα στο cloud ή προσθέστε πράκτορες μέσω του <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>
@@ -125,7 +127,7 @@ docker run -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-
 
 #### Άδεια χρήσης
 
-Περιλαμβάνει κώδικα υπό την Open WebUI License, η οποία απαιτεί τη διατήρηση της ταυτότητας του Open WebUI, καθώς και παλαιότερες συνεισφορές υπό τις αρχικές τους άδειες. Δείτε τα [LICENSE](./LICENSE) και [LICENSE_HISTORY](./LICENSE_HISTORY) για τους όρους και το ιστορικό.
+Περιλαμβάνει κώδικα υπό την Open WebUI License, η οποία απαιτεί τη διατήρηση της ταυτότητας του Open WebUI, καθώς και παλαιότερες συνεισφορές υπό τις αρχικές τους άδειες. Δείτε τα [LICENSE](../../LICENSE) και [LICENSE_HISTORY](../../LICENSE_HISTORY) για τους όρους και το ιστορικό.
 
 [Επιχειρήσεις](https://docs.openwebui.com/enterprise) · [Καριέρα](https://careers.openwebui.com/) · [Χορηγία](https://github.com/sponsors/open-webui)
 

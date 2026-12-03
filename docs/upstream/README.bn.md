@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI হলো <a href="https://docs.openwebui.com/"><strong>AI-এর একটি আপন ঠিকানা</strong></a>: একটি সম্প্রসারণযোগ্য, সহজে ব্যবহারযোগ্য ও নিজে হোস্ট করা যায় এমন প্ল্যাটফর্ম, যা সম্পূর্ণ অফলাইনে চলার জন্য তৈরি। Ollama দিয়ে স্থানীয় মডেল সংযুক্ত করুন, স্থানীয় ও ক্লাউড মডেলের জন্য OpenAI-সামঞ্জস্যপূর্ণ API ব্যবহার করুন, অথবা <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>-এর মাধ্যমে এজেন্ট যোগ করুন।</p>
@@ -125,7 +127,7 @@ Docker Compose, Kubernetes ও অন্যান্য সেটআপের �
 
 #### লাইসেন্স
 
-এতে Open WebUI License-এর আওতাধীন কোড রয়েছে, যা Open WebUI ব্র্যান্ডিং অক্ষুণ্ণ রাখা বাধ্যতামূলক করে, এবং আগের অবদানগুলো তাদের নিজ নিজ মূল লাইসেন্সের আওতায় রয়েছে। শর্ত ও ইতিহাসের জন্য [LICENSE](./LICENSE) ও [LICENSE_HISTORY](./LICENSE_HISTORY) দেখুন।
+এতে Open WebUI License-এর আওতাধীন কোড রয়েছে, যা Open WebUI ব্র্যান্ডিং অক্ষুণ্ণ রাখা বাধ্যতামূলক করে, এবং আগের অবদানগুলো তাদের নিজ নিজ মূল লাইসেন্সের আওতায় রয়েছে। শর্ত ও ইতিহাসের জন্য [LICENSE](../../LICENSE) ও [LICENSE_HISTORY](../../LICENSE_HISTORY) দেখুন।
 
 [এন্টারপ্রাইজ](https://docs.openwebui.com/enterprise) · [ক্যারিয়ার](https://careers.openwebui.com/) · [স্পনসর করুন](https://github.com/sponsors/open-webui)
 

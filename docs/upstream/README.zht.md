@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI 是 <a href="https://docs.openwebui.com/"><strong>AI 的家</strong></a>：一個可擴充、易於使用的自架平台，支援完全離線執行。透過 Ollama 連接本機模型，使用相容於 OpenAI 的 API 連接本機和雲端模型，或透過 <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a> 新增代理。</p>
@@ -125,7 +127,7 @@ Docker Compose、Kubernetes 與其他部署方式請參閱[安裝文件](https:/
 
 #### 授權
 
-包含採用 Open WebUI License 的程式碼，該授權要求保留 Open WebUI 品牌標示；先前的貢獻仍適用各自的原始授權。條款與歷史請參閱 [LICENSE](./LICENSE) 和 [LICENSE_HISTORY](./LICENSE_HISTORY)。
+包含採用 Open WebUI License 的程式碼，該授權要求保留 Open WebUI 品牌標示；先前的貢獻仍適用各自的原始授權。條款與歷史請參閱 [LICENSE](../../LICENSE) 和 [LICENSE_HISTORY](../../LICENSE_HISTORY)。
 
 [企業版](https://docs.openwebui.com/enterprise) · [徵才](https://careers.openwebui.com/) · [贊助](https://github.com/sponsors/open-webui)
 

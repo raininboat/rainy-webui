@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI, <a href="https://docs.openwebui.com/"><strong>yapay zekâ için bir yuva</strong></a>dır: tamamen çevrimdışı çalışmak üzere tasarlanmış, genişletilebilir, kullanımı kolay ve kendi sunucunuzda barındırabileceğiniz bir platform. Yerel modellere Ollama üzerinden bağlanın, yerel ve bulut modelleri için OpenAI uyumlu API’leri kullanın veya <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a> üzerinden ajanlar ekleyin.</p>
@@ -125,7 +127,7 @@ Güvenlik açıklarını [GitHub Security Advisories](https://github.com/open-we
 
 #### Lisans
 
-Open WebUI markasının korunmasını gerektiren Open WebUI License kapsamındaki kodu ve kendi özgün lisanslarına tabi önceki katkıları içerir. Koşullar ve geçmiş için [LICENSE](./LICENSE) ve [LICENSE_HISTORY](./LICENSE_HISTORY) dosyalarına bakın.
+Open WebUI markasının korunmasını gerektiren Open WebUI License kapsamındaki kodu ve kendi özgün lisanslarına tabi önceki katkıları içerir. Koşullar ve geçmiş için [LICENSE](../../LICENSE) ve [LICENSE_HISTORY](../../LICENSE_HISTORY) dosyalarına bakın.
 
 [Kurumsal](https://docs.openwebui.com/enterprise) · [Kariyer](https://careers.openwebui.com/) · [Sponsor olun](https://github.com/sponsors/open-webui)
 

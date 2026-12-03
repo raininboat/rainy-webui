@@ -1,3 +1,5 @@
+> Archived documentation for the upstream Open WebUI project.
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI는 <a href="https://docs.openwebui.com/"><strong>AI를 위한 집</strong></a>입니다. 확장하기 쉽고 사용하기 편리하며, 완전한 오프라인 실행을 지원하는 셀프 호스팅 플랫폼입니다. Ollama로 로컬 모델에 연결하거나, OpenAI 호환 API를 통해 로컬 및 클라우드 모델을 사용하거나, <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>를 통해 에이전트를 추가하세요.</p>
@@ -125,7 +127,7 @@ Docker Compose, Kubernetes 및 기타 설치 방법은 [설치 문서](https://d
 
 #### 라이선스
 
-Open WebUI 브랜드 유지를 요구하는 Open WebUI License가 적용된 코드와, 각각 원래 라이선스가 적용되는 이전 기여분을 포함합니다. 조건과 이력은 [LICENSE](./LICENSE)와 [LICENSE_HISTORY](./LICENSE_HISTORY)를 참고하세요.
+Open WebUI 브랜드 유지를 요구하는 Open WebUI License가 적용된 코드와, 각각 원래 라이선스가 적용되는 이전 기여분을 포함합니다. 조건과 이력은 [LICENSE](../../LICENSE)와 [LICENSE_HISTORY](../../LICENSE_HISTORY)를 참고하세요.
 
 [엔터프라이즈](https://docs.openwebui.com/enterprise) · [채용](https://careers.openwebui.com/) · [후원](https://github.com/sponsors/open-webui)
 
