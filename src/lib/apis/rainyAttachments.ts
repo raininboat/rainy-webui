@@ -61,7 +61,11 @@ export const stageRainyAttachment = async (token: string, file: File) => {
 export const saveRainyAttachmentToInbox = async (token: string, item: AttachmentReference) => {
 	const response = await fetch(rainyAttachmentUrl(item, 'save'), {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${token}` }
+		headers: {
+			Authorization: `Bearer ${token}`,
+			'Content-Type': 'application/json'
+		},
+		body: '{}'
 	});
 	const data = await response.json().catch(() => ({}));
 	if (!response.ok || typeof data.path !== 'string' || typeof data.name !== 'string') {

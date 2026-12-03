@@ -126,6 +126,8 @@ async def get_chat_attachment(
 
 @router.post('/{machine_id}/chat-attachments/{attachment_id}/save')
 async def save_chat_attachment(request: Request, machine_id: str, attachment_id: str, user=Depends(get_verified_user)):
+    if request.headers.get('content-type', '').split(';', 1)[0].strip().lower() != 'application/json':
+        raise HTTPException(415, '存入收件箱需要 JSON 请求。')
     await authorize_machine(request, user, machine_id)
     await require_upload_permission(user)
     try:
