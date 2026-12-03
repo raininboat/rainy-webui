@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'raininboat/open-webui'
+    if: github.repository_owner == 'raininboat' && github.repository_id == '1481011399'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
