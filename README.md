@@ -1,6 +1,6 @@
-# Open WebUI · Rainy 工作区版
+# Rainy 工作区聊天界面
 
-这是 Rainy 为自己的研究工作区维护的 Open WebUI 定制版。上游源码和通用使用文档见 [Open WebUI 上游仓库](https://github.com/open-webui/open-webui)和[上游文档](https://docs.openwebui.com/)。
+本仓库由 Rainy 独立维护，用于自己的研究工作区。源码基于 Open WebUI，来源和通用使用说明见 [Open WebUI 上游仓库](https://github.com/open-webui/open-webui)和[上游文档](https://docs.openwebui.com/)。
 
 ## 工作区功能
 
