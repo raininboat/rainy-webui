@@ -12,11 +12,11 @@ as the merge message. Preserve the original upstream commits, including their
 author identities and signatures. Resolve conflicts in the merge commit and
 test the resulting tree before release.
 
-## Nightly and release branches
+## Development and release branches
 
 | Branch | Role |
 | --- | --- |
-| `dev` | Codex completes local testing here. Rainy tests the nightly wheel in an isolated WebUI instance. |
+| `dev` | Codex completes local testing here. Rainy can build a candidate wheel on demand and test it in an isolated WebUI instance. |
 | `main` | Administrator-controlled release source. Its merge commit is the formal release version. |
 
 ### Local release
@@ -72,15 +72,18 @@ checksum the same way, then verify and import the files as the administrator.
 
 ### Optional GitHub builds
 
-GitHub synchronization is a separate operation. Once deliberately synced and
-enabled, the workflow builds `dev` at 01:15 Singapore time and accepts a manual
-nightly run. A push to `dev` also builds that exact pushed commit. A synchronized
-two-parent `main` commit triggers a formal build at that exact SHA. Each
-artifact contains the wheel, its `GIT_COMMIT` and `GIT_TREE`, automated
-`TESTS.txt` and a `SHA256SUMS` covering those files.
-The workflow file must be present on the default branch to run on a schedule.
-An administrator can download the artifact in a browser or through GitHub CLI
-using their own credentials, and verify it against the local release SHA.
+Publish tested commits to `dev` as needed. To build a candidate wheel, run
+`github-sync open-webui build-dev FULL_DEV_SHA` using the managed GitHub
+transport. It checks that the full SHA is in the published `dev` history and
+points `ci/dev` to it using the existing deploy key. GitHub Actions builds that
+exact commit when it contains this workflow. Python CI also runs when relevant
+backend paths change. Requesting the current `ci/dev` SHA again leaves the
+branch in place. Use **Re-run jobs** in GitHub Actions to retry that run.
+
+A synchronized two-parent `main` commit triggers a formal build at that
+exact SHA. Each artifact contains the wheel, its `GIT_COMMIT` and `GIT_TREE`,
+automated `TESTS.txt` and a `SHA256SUMS` covering those files. Verify the
+artifact against the local release SHA before using it.
 
 Keep Zotero data, private test inputs and runtime configuration outside the
 checkout. On a managed development host, use the GitHub transport documented
