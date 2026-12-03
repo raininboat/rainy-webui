@@ -142,7 +142,7 @@ class AttachmentStoreTest(unittest.TestCase):
         worker.start()
         try:
             self.assertTrue(entered.wait(timeout=3))
-            staging, = self.store.root.iterdir()
+            (staging,) = self.store.root.iterdir()
             os.utime(staging, (1, 1))
             self.assertEqual(self.store.cleanup(), 0)
             self.now += 10
@@ -151,7 +151,7 @@ class AttachmentStoreTest(unittest.TestCase):
             worker.join(timeout=3)
         self.assertFalse(worker.is_alive())
         self.assertEqual(errors, [])
-        record, = results
+        (record,) = results
         self.assertEqual(record.path.read_bytes(), b'test')
         self.assertEqual(record.expires_at, self.now + TTL_SECONDS)
 

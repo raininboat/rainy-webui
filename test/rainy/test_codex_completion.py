@@ -63,22 +63,31 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
         return output.texts
 
     async def test_only_current_parent_turn_finishes_output(self):
-        texts = await self.run_adapter([
-            completion('child', 'child-turn'),
-            completion('parent', 'earlier-parent-turn', 'failed', {'message': 'stale error'}),
-            {
-                'method': 'item/agentMessage/delta',
-                'params': {'threadId': 'parent', 'turnId': 'parent-turn', 'delta': 'parent continued'},
-            },
-            completion('parent', 'parent-turn'),
-        ])
+        texts = await self.run_adapter(
+            [
+                completion('child', 'child-turn'),
+                completion('parent', 'earlier-parent-turn', 'failed', {'message': 'stale error'}),
+                {
+                    'method': 'item/agentMessage/delta',
+                    'params': {'threadId': 'parent', 'turnId': 'parent-turn', 'delta': 'parent continued'},
+                },
+                completion('parent', 'parent-turn'),
+            ]
+        )
         self.assertEqual(texts, ['parent continued'])
 
     async def test_current_parent_failure_is_reported(self):
         with self.assertRaisesRegex(ValueError, 'current parent failed'):
-            await self.run_adapter([completion(
-                'parent', 'parent-turn', 'failed', {'message': 'current parent failed'},
-            )])
+            await self.run_adapter(
+                [
+                    completion(
+                        'parent',
+                        'parent-turn',
+                        'failed',
+                        {'message': 'current parent failed'},
+                    )
+                ]
+            )
 
 
 if __name__ == '__main__':

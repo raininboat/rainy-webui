@@ -138,10 +138,10 @@ def _available_copy_name(name: str, copy_number: int) -> str:
     if copy_number == 1:
         return name
     extension = Path(name).suffix
-    stem = name[:-len(extension)] if extension else name
+    stem = name[: -len(extension)] if extension else name
     extension = extension.encode()[:64].decode(errors='ignore')
     suffix = f' ({copy_number}){extension}'
-    stem = stem.encode()[:255 - len(suffix.encode())].decode(errors='ignore')
+    stem = stem.encode()[: 255 - len(suffix.encode())].decode(errors='ignore')
     return stem + suffix
 
 
@@ -184,10 +184,21 @@ class Store:
                             _flush(output)
                         os.fsync(payload_fd)
                     record = Attachment(
-                        attachment_id, self._path(attachment_id, name), name, size,
-                        self._clock() + TTL_SECONDS, owner, machine,
+                        attachment_id,
+                        self._path(attachment_id, name),
+                        name,
+                        size,
+                        self._clock() + TTL_SECONDS,
+                        owner,
+                        machine,
                     )
-                    manifest = {'name': name, 'size': size, 'expires_at': record.expires_at, 'owner': owner, 'machine': machine}
+                    manifest = {
+                        'name': name,
+                        'size': size,
+                        'expires_at': record.expires_at,
+                        'owner': owner,
+                        'machine': machine,
+                    }
                     with _write_new(MANIFEST, parent=staging_fd) as output:
                         output.write(json.dumps(manifest).encode())
                         _flush(output)
@@ -208,10 +219,14 @@ class Store:
             owner = data['owner']
             machine = data['machine']
             if (
-                not isinstance(name, str) or name != _safe_name(name)
-                or type(size) is not int or size < 0
-                or type(expires_at) not in {float, int} or not math.isfinite(expires_at)
-                or not isinstance(owner, str) or not isinstance(machine, str)
+                not isinstance(name, str)
+                or name != _safe_name(name)
+                or type(size) is not int
+                or size < 0
+                or type(expires_at) not in {float, int}
+                or not math.isfinite(expires_at)
+                or not isinstance(owner, str)
+                or not isinstance(machine, str)
             ):
                 raise ValueError('Invalid attachment metadata')
         except (OSError, ValueError, TypeError, KeyError, OverflowError) as exc:

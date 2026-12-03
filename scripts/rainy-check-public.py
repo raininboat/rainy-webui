@@ -23,14 +23,21 @@ def inspect(base, tip):
     findings = set()
     for commit in git('rev-list', f'{base}..{tip}').decode().splitlines():
         changed = git(
-            'diff-tree', '--no-commit-id', '-m', '-r', '--name-only',
-            '--diff-filter=ACMRT', '-z', commit,
+            'diff-tree',
+            '--no-commit-id',
+            '-m',
+            '-r',
+            '--name-only',
+            '--diff-filter=ACMRT',
+            '-z',
+            commit,
         )
         if not changed:
             continue
         ignored = subprocess.run(
             ['git', 'check-ignore', '--no-index', '--stdin', '-z'],
-            input=changed, stdout=subprocess.PIPE,
+            input=changed,
+            stdout=subprocess.PIPE,
         )
         if ignored.returncode not in (0, 1):
             raise subprocess.CalledProcessError(ignored.returncode, ignored.args)
@@ -41,7 +48,8 @@ def inspect(base, tip):
             # A merge can report paths from both parents even if absent in its result.
             lookup = subprocess.run(
                 ['git', 'rev-parse', '--verify', '--quiet', f'{commit}:{path}'],
-                stdout=subprocess.PIPE, check=False,
+                stdout=subprocess.PIPE,
+                check=False,
             )
             if lookup.returncode:
                 continue
@@ -65,8 +73,10 @@ def main():
     parser.add_argument('tip', nargs='?', default='HEAD')
     args = parser.parse_args()
     # Resolve user input to commit IDs before passing it to Git revision syntax.
-    base, tip = (git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').decode().strip()
-                 for ref in (args.base, args.tip))
+    base, tip = (
+        git('rev-parse', '--verify', '--end-of-options', ref + '^{commit}').decode().strip()
+        for ref in (args.base, args.tip)
+    )
     return inspect(base, tip)
 
 

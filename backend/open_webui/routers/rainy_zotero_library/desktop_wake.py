@@ -1,11 +1,12 @@
 """Wake the private Xfce Zotero session on an explicit, authorized library operation."""
+
 import asyncio
 import logging
 
 import httpx
 
-CONNECTOR = "http://127.0.0.1:23119/connector/ping"
-WAKE_SOCKET = "/run/rainy-zotero-wake.sock"
+CONNECTOR = 'http://127.0.0.1:23119/connector/ping'
+WAKE_SOCKET = '/run/rainy-zotero-wake.sock'
 pending = None
 log = logging.getLogger(__name__)
 
@@ -13,7 +14,7 @@ log = logging.getLogger(__name__)
 async def connector_ready(client):
     try:
         response = await client.get(CONNECTOR)
-        return response.status_code == 200 and b"Zotero is running" in response.content
+        return response.status_code == 200 and b'Zotero is running' in response.content
     except httpx.RequestError:
         return False
 
@@ -28,14 +29,14 @@ async def ensure_running():
                 writer.close()
                 await writer.wait_closed()
         except (OSError, TimeoutError):
-            log.warning("Could not contact the private Zotero launch socket.")
+            log.warning('Could not contact the private Zotero launch socket.')
             return False
         deadline = asyncio.get_running_loop().time() + 60
         while asyncio.get_running_loop().time() < deadline:
             await asyncio.sleep(0.5)
             if await connector_ready(client):
                 return True
-    log.warning("Zotero did not become ready in the private desktop session.")
+    log.warning('Zotero did not become ready in the private desktop session.')
     return False
 
 
