@@ -1,0 +1,157 @@
+#!/bin/bash
+set -Eeuo pipefail
+umask 077
+
+readonly lib=/usr/local/lib/rainy-sso
+readonly state=/var/lib/rainy-sso-webui-admin
+readonly guard_dir=/etc/systemd/user/research-webui.service.d
+readonly guard="$guard_dir/90-rainy-sso-cutover.conf"
+readonly marker="$guard_dir/90-rainy-sso-cutover.enabled"
+readonly status_file="$state/original-status"
+readonly legacy=research-webui.service
+readonly service=rainy-sso-webui.service
+readonly listener=rainy-sso-webui.socket
+readonly socket_path=/run/rainy-sso-webui/app.sock
+
+fail() {
+    printf '%s\n' "$1" >&2
+    exit 1
+}
+
+[[ $EUID == 0 ]] || fail "Run this command as root."
+[[ $# == 1 ]] || fail "Usage: webui-control {account|switch|rollback|check-legacy-stopped}"
+
+readonly rainy_uid="$(id -u rainy)"
+[[ $rainy_uid =~ ^[0-9]+$ && $rainy_uid != 0 ]] || fail "The existing rainy account is required."
+
+userctl() {
+    /usr/sbin/runuser -u rainy -- /usr/bin/env \
+        "XDG_RUNTIME_DIR=/run/user/$rainy_uid" \
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$rainy_uid/bus" \
+        /usr/bin/systemctl --user "$@"
+}
+
+account_data() {
+    /usr/sbin/runuser -u rainy -- /usr/bin/python3 -I "$lib/webui-account.py" "$@"
+}
+
+legacy_state() {
+    local loaded
+    loaded=$(userctl show "$legacy" --property=LoadState --value) || return 1
+    [[ $loaded == loaded ]] || return 1
+    userctl show "$legacy" --property=ActiveState --value
+}
+
+check_legacy_stopped() {
+    local status
+    [[ -f $marker ]] && cmp -s "$lib/legacy-guard.conf" "$guard" || return 1
+    status=$(legacy_state) || return 1
+    [[ $status == inactive || $status == failed ]]
+}
+
+start_trusted() {
+    /usr/bin/systemd-tmpfiles --create /etc/tmpfiles.d/rainy-sso-webui.conf || return 1
+    /usr/bin/systemctl start "$service" || return 1
+    [[ $(stat -c '%a:%U:%G' "$(dirname "$socket_path")") == 710:root:rainy-sso-gateway ]] || return 1
+    [[ -S $socket_path && $(stat -c '%a:%U:%G' "$socket_path") == 660:root:rainy-sso-gateway ]] || return 1
+    local deadline=$((SECONDS + 90))
+    until /usr/bin/curl --noproxy '*' --unix-socket "$socket_path" --http1.1 --fail --silent \
+        --max-time 2 --output /dev/null http://chat.raininboat.com/health &&
+        /usr/bin/curl --noproxy '*' --unix-socket "$socket_path" --http1.1 --fail --silent \
+            --max-time 2 http://chat.raininboat.com/api/config |
+                /usr/bin/python3 -I -c 'import json, sys; features = json.load(sys.stdin)["features"]; sys.exit(not (features["auth"] and features["auth_trusted_header"]))' 2>/dev/null
+    do
+        (( SECONDS < deadline )) || return 1
+        sleep 2
+    done
+    /usr/bin/systemctl enable "$listener"
+}
+
+restore_legacy() {
+    local original
+    [[ -f $status_file ]] || return 1
+    original=$(<"$status_file")
+    [[ $original == active || $original == inactive || $original == failed ]] || return 1
+    /usr/bin/systemctl stop "$listener" "$service" || return 1
+    [[ ! -S $socket_path ]] || return 1
+    /usr/bin/systemctl disable "$listener" || return 1
+    rm -f -- "$marker" || return 1
+    userctl daemon-reload || return 1
+    if [[ $original == active ]]; then
+        userctl start "$legacy" || return 1
+    fi
+    rm -f -- "$status_file"
+}
+
+finish_switch() {
+    local result=$?
+    trap - EXIT
+    if (( result != 0 )); then
+        if restore_legacy; then
+            printf '%s\n' 'Open WebUI did not pass the transition checks. The original service was restored.' >&2
+        else
+            printf '%s\n' 'Open WebUI transition failed. Run webui-control rollback to retry restoration.' >&2
+        fi
+    fi
+    exit "$result"
+}
+
+switch_webui() {
+    if [[ -e $marker ]]; then
+        [[ -f $status_file ]] || fail "Open WebUI cutover state is incomplete."
+        check_legacy_stopped || fail "The original Open WebUI instance is still active."
+        start_trusted || fail "The trusted Open WebUI did not pass its health checks."
+        return
+    fi
+    [[ ! -e $status_file ]] || fail "Finish the previous Open WebUI rollback first."
+    local original
+    original=$(legacy_state) || fail "Cannot read the original Open WebUI user unit."
+    [[ $original == active || $original == inactive || $original == failed ]] ||
+        fail "Wait for the original Open WebUI user unit to finish its current transition."
+    account_data check
+    install -d -m 0755 "$guard_dir"
+    if [[ -e $guard ]]; then
+        cmp -s "$lib/legacy-guard.conf" "$guard" || fail "An unrelated legacy guard exists."
+    else
+        install -m 0644 "$lib/legacy-guard.conf" "$guard"
+    fi
+    printf '%s\n' "$original" > "$status_file"
+    trap finish_switch EXIT
+    install -m 0644 /dev/null "$marker"
+    userctl daemon-reload
+    userctl stop "$legacy"
+    check_legacy_stopped || fail "The original Open WebUI unit did not stop."
+    account_data check
+    local snapshot
+    snapshot=$(mktemp "$state/webui-before-cutover.XXXXXX")
+    if ! account_data snapshot > "$snapshot"; then
+        rm -f -- "$snapshot"
+        fail "Could not back up the Open WebUI database."
+    fi
+    start_trusted || fail "The trusted Open WebUI did not pass its health checks."
+    trap - EXIT
+}
+
+case "$1" in
+    account)
+        account_data account
+        ;;
+    check-legacy-stopped)
+        check_legacy_stopped || fail "Stop and guard the original Open WebUI user unit before starting the trusted instance."
+        ;;
+    switch | rollback)
+        install -d -m 0700 "$state"
+        exec 9>"$state/lock"
+        flock -x 9
+        if [[ $1 == switch ]]; then
+            switch_webui
+        elif [[ -f $status_file ]]; then
+            restore_legacy || fail "Could not restore the original Open WebUI unit."
+        elif [[ -e $marker ]]; then
+            fail "Open WebUI cutover state is incomplete."
+        fi
+        ;;
+    *)
+        fail "Usage: webui-control {account|switch|rollback|check-legacy-stopped}"
+        ;;
+esac

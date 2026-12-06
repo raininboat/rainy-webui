@@ -1,0 +1,16 @@
+[Unit]
+Description=Private Open WebUI socket for the Rainy SSO gateway
+Requires=systemd-tmpfiles-setup.service
+After=systemd-tmpfiles-setup.service
+ConditionPathExists=/etc/systemd/user/research-webui.service.d/90-rainy-sso-cutover.enabled
+
+[Socket]
+ListenStream=/run/rainy-sso-webui/app.sock
+SocketUser=root
+SocketGroup=rainy-sso-gateway
+SocketMode=0660
+DirectoryMode=0710
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
