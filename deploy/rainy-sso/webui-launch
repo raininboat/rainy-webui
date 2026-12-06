@@ -4,6 +4,7 @@
 import base64
 import os
 from pathlib import Path
+import re
 import socket
 import sys
 
@@ -16,6 +17,7 @@ LEGACY_ENV = Path("/home/rainy/.config/research-webui/webui.env")
 DATA_DIR = "/home/rainy/.local/state/research-webui/panel"
 LISTENER = "/run/rainy-sso-webui/app.sock"
 CHAT_ORIGIN = "https://chat.raininboat.com"
+VISUALIZE_SETTINGS = ("CODEX_VISUALIZE_ORIGIN", "CODEX_VISUALIZE_SOCKET", "CODEX_VISUALIZE_EXECUTOR_URL")
 
 
 def main():
@@ -45,7 +47,17 @@ def main():
         derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
                        info=b"open-webui/mfa-encryption/v1").derive(previous_key.encode())
         old_env["MFA_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(derived).decode()
+    visualize = {name: os.environ.get(name, "") for name in VISUALIZE_SETTINGS}
+    preview_origin = visualize["CODEX_VISUALIZE_ORIGIN"]
+    # Only the administrator's service environment may extend the frame policy.
+    frame_source = ""
+    if (
+        re.fullmatch(r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?", preview_origin)
+        and preview_origin != CHAT_ORIGIN
+    ):
+        frame_source = " " + preview_origin
     os.environ.update(old_env)
+    os.environ.update(visualize)
     os.environ.update(
         FROM_INIT_PY="true",
         DATA_DIR=DATA_DIR,
@@ -68,7 +80,8 @@ def main():
         CONTENT_SECURITY_POLICY=(
             # Open WebUI reads FileReader data URLs with fetch before uploading images.
             "connect-src 'self' wss://chat.raininboat.com data:; img-src 'self' data: blob:; "
-            "font-src 'self' data:; media-src 'self' blob: data:; frame-src 'self' blob: data:; "
+            "font-src 'self' data:; media-src 'self' blob: data:; "
+            f"frame-src 'self' blob: data:{frame_source}; "
             "object-src 'none'; base-uri 'self'; form-action 'self'"
         ),
     )

@@ -159,6 +159,7 @@ from open_webui.routers import (
     calendar,
     channels,
     chats,
+    codex_visualizations,
     comments,
     configs,
     evaluations,
@@ -846,6 +847,7 @@ app.include_router(users.router, prefix='/api/v1/users', tags=['users'])
 app.include_router(apps.router, prefix='/api/v1/apps', tags=['apps'])
 app.include_router(channels.router, prefix='/api/v1/channels', tags=['channels'])
 app.include_router(chats.router, prefix='/api/v1/chats', tags=['chats'])
+app.include_router(codex_visualizations.router, prefix='/api/v1/codex-visualizations', tags=['codex-visualizations'])
 app.include_router(comments.router, prefix='/api/v1/comments', tags=['comments'])
 app.include_router(notes.router, prefix='/api/v1/notes', tags=['notes'])
 app.include_router(search.router, prefix='/api/v1/search', tags=['search'])
@@ -2656,6 +2658,7 @@ async def get_app_config(request: Request):
                     'pending_user_overlay_content': config.get('ui.pending_user_overlay_content'),
                     'response_watermark': config.get('ui.watermark'),
                     'iframe_csp': IFRAME_CSP,
+                    'codex_visualization_origin': codex_visualizations.preview_origin(),
                 },
                 'license_metadata': license_metadata,
                 **(

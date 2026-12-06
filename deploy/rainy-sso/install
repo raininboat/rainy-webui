@@ -31,5 +31,11 @@ install -m 0644 "$bundle/legacy-guard.conf" "$program/"
 install -m 0644 "$bundle"/rainy-sso-webui.{socket,service} /etc/systemd/system/
 install -m 0644 "$bundle/rainy-sso-webui.conf" /etc/tmpfiles.d/
 systemd-tmpfiles --create /etc/tmpfiles.d/rainy-sso-webui.conf
+install -m 0644 "$bundle/codex-visualization-preview.py" "$program/"
+install -m 0644 "$bundle/rainy-codex-preview.service" /etc/systemd/system/
+install -m 0644 "$bundle/rainy-codex-preview.sysusers" /etc/sysusers.d/rainy-codex-preview.conf
+systemd-sysusers /etc/sysusers.d/rainy-codex-preview.conf
+install -D -m 0644 "$bundle/codex-visualization-chat.conf" \
+    /etc/systemd/system/rainy-sso-webui.service.d/70-codex-visualization.conf
 systemctl daemon-reload
 echo 'The private Chat service files are installed.'

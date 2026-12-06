@@ -2194,27 +2194,23 @@
 	}) => {
 		const isSameOrigin = event.origin === window.origin;
 		const type = event.data?.type;
-
-		// Prompt-driving types are trusted only same-origin, from our own embed iframes
-		// (opaque srcdoc origin, submission still confirmed below) or via explicit opt-in.
 		const promptTypes = ['input:prompt', 'input:prompt:submit', 'action:submit'];
-		const isOwnEmbed = isEmbedWindow(event.source);
-		const isTrusted =
-			isSameOrigin || isOwnEmbed || ($settings?.iframeSandboxAllowSameOrigin ?? false);
-
-		// Non-prompt message types are always restricted to same-origin only.
-		if (!isSameOrigin && !promptTypes.includes(type)) {
-			return;
-		}
-
-		// Prompt types from an untrusted cross-origin source are silently dropped.
-		if (promptTypes.includes(type) && !isTrusted) {
-			return;
-		}
+		if (!isSameOrigin && !promptTypes.includes(type)) return;
 
 		const iframe = [...document.querySelectorAll('iframe')].find(
 			(frame) => frame.contentWindow === event.source
 		);
+		if (iframe?.hasAttribute('data-codex-visualization-frame')) return;
+
+		// Prompt-driving types are trusted only same-origin, from our own embed iframes
+		// or direct iframe sources allowed by explicit opt-in.
+		if (
+			!isSameOrigin &&
+			(!iframe || !(isEmbedWindow(event.source) || $settings?.iframeSandboxAllowSameOrigin))
+		) {
+			return;
+		}
+
 		const sourceChat = iframe?.closest('[data-chat]')?.getAttribute('data-chat') ?? 'main';
 		if (sourceChat !== (embedded ? instanceId : 'main')) {
 			return;
