@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Start the existing Open WebUI installation on systemd's private UNIX listener."""
+
+import base64
+import os
+from pathlib import Path
+import re
+import socket
+import sys
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from dotenv import dotenv_values
+
+
+LEGACY_ENV = Path("/home/rainy/.config/research-webui/webui.env")
+DATA_DIR = "/home/rainy/.local/state/research-webui/panel"
+LISTENER = "/run/rainy-sso-webui/app.sock"
+CHAT_ORIGIN = "https://chat.raininboat.com"
+VISUALIZE_SETTINGS = ("CODEX_VISUALIZE_ORIGIN", "CODEX_VISUALIZE_SOCKET", "CODEX_VISUALIZE_EXECUTOR_URL")
+
+
+def main():
+    if os.environ.get("LISTEN_PID") != str(os.getpid()) or os.environ.get("LISTEN_FDS") != "1":
+        raise SystemExit("The private systemd listener is required.")
+    with socket.fromfd(3, socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+        if listener.getsockname() != LISTENER or not listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN):
+            raise SystemExit("Unexpected Open WebUI listener.")
+
+    if not LEGACY_ENV.is_file():
+        raise SystemExit("The original Open WebUI configuration is missing.")
+    old_env = {key: value for key, value in dotenv_values(LEGACY_ENV, interpolate=False).items() if value is not None}
+    previous_key = old_env.get("WEBUI_SECRET_KEY", "")
+    if not previous_key or old_env.get("DATA_DIR") != DATA_DIR:
+        raise SystemExit("The original Open WebUI key and data directory are required.")
+    if old_env.get("DATABASE_URL"):
+        raise SystemExit("A configured Open WebUI database URL needs a separate migration.")
+
+    signing_key = (Path(os.environ["CREDENTIALS_DIRECTORY"]) / "webui-signing-key").read_text().strip()
+    if len(signing_key) < 32 or any(not 33 <= ord(char) <= 126 for char in signing_key) or signing_key == previous_key:
+        raise SystemExit("A separate production Open WebUI signing key is required.")
+
+    # Preserve data encrypted under the original, implicit defaults.
+    old_env.setdefault("OAUTH_CLIENT_INFO_ENCRYPTION_KEY", previous_key)
+    old_env.setdefault("OAUTH_SESSION_TOKEN_ENCRYPTION_KEY", previous_key)
+    if not old_env.get("MFA_ENCRYPTION_KEY"):
+        derived = HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+                       info=b"open-webui/mfa-encryption/v1").derive(previous_key.encode())
+        old_env["MFA_ENCRYPTION_KEY"] = base64.urlsafe_b64encode(derived).decode()
+    visualize = {name: os.environ.get(name, "") for name in VISUALIZE_SETTINGS}
+    preview_origin = visualize["CODEX_VISUALIZE_ORIGIN"]
+    # Only the administrator's service environment may extend the frame policy.
+    frame_source = ""
+    if (
+        re.fullmatch(r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[1-9][0-9]{0,4})?", preview_origin)
+        and preview_origin != CHAT_ORIGIN
+    ):
+        frame_source = " " + preview_origin
+    os.environ.update(old_env)
+    os.environ.update(visualize)
+    os.environ.update(
+        FROM_INIT_PY="true",
+        DATA_DIR=DATA_DIR,
+        WEBUI_SECRET_KEY=signing_key,
+        WEBUI_AUTH="true",
+        WEBUI_URL=CHAT_ORIGIN,
+        CORS_ALLOW_ORIGIN=CHAT_ORIGIN,
+        ENABLE_SIGNUP="false",
+        ENABLE_INITIAL_ADMIN_SIGNUP="false",
+        ENABLE_OAUTH="false",
+        WEBUI_AUTH_TRUSTED_EMAIL_HEADER="X-Research-SSO-Email",
+        WEBUI_AUTH_TRUSTED_NAME_HEADER="",
+        WEBUI_AUTH_TRUSTED_GROUPS_HEADER="",
+        WEBUI_AUTH_TRUSTED_ROLE_HEADER="",
+        WEBUI_AUTH_SIGNOUT_REDIRECT_URL="https://www.raininboat.com/",
+        WEBUI_SESSION_COOKIE_SECURE="true",
+        WEBUI_AUTH_COOKIE_SECURE="true",
+        WEBUI_SESSION_COOKIE_SAME_SITE="strict",
+        WEBUI_AUTH_COOKIE_SAME_SITE="strict",
+        CONTENT_SECURITY_POLICY=(
+            # Open WebUI reads FileReader data URLs with fetch before uploading images.
+            "connect-src 'self' wss://chat.raininboat.com data:; img-src 'self' data: blob:; "
+            "font-src 'self' data:; media-src 'self' blob: data:; "
+            f"frame-src 'self' blob: data:{frame_source}; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'"
+        ),
+    )
+    os.execv(sys.executable, [
+        sys.executable, "-I", "-m", "uvicorn", "open_webui.main:app",
+        "--fd", "3", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*",
+        "--no-access-log",
+    ])
+
+
+if __name__ == "__main__":
+    main()

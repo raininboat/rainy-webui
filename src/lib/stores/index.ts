@@ -529,6 +529,7 @@ type Config = {
 		pending_user_overlay_content?: string;
 		response_watermark?: string;
 		iframe_csp?: string;
+		codex_visualization_origin?: string;
 	};
 };
 

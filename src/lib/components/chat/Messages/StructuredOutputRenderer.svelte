@@ -6,6 +6,7 @@
 	import ToolCallDisplay from '$lib/components/common/ToolCallDisplay.svelte';
 	import ToolOutputFile from './ToolOutputFile.svelte';
 	import VisualizationToolCall from './VisualizationToolCall.svelte';
+	import CodexVisualization from './CodexVisualization.svelte';
 	import { resolveChatMessageToolCall } from '$lib/apis/chats';
 	import { settings } from '$lib/stores';
 	import { toast } from 'svelte-sonner';
@@ -133,6 +134,15 @@
 				{displayItem.text}
 			</div>
 		{/if}
+	{:else if displayItem.type === 'codex_visualization'}
+		{#key `${chatId}:${messageId}`}
+			<CodexVisualization
+				artifact={displayItem}
+				{chatId}
+				{messageId}
+				allowEmbeds={allowEmbeds && !compactPreview}
+			/>
+		{/key}
 	{:else if displayItem.type === 'visualization'}
 		<VisualizationToolCall
 			call={displayItem.call}

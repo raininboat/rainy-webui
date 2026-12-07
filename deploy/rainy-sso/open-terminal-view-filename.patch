@@ -1,0 +1,22 @@
+--- a/open_terminal/main.py
++++ b/open_terminal/main.py
+@@ -1012,14 +1012,17 @@
+                 pdf = None
+
+             if pdf:
+-                return TemporaryFileResponse(pdf, media_type="application/pdf")
++                filename = os.path.splitext(os.path.basename(target))[0] + ".pdf"
++                return TemporaryFileResponse(
++                    pdf, media_type="application/pdf", filename=filename, content_disposition_type="inline"
++                )
+
+     import mimetypes
+
+     mime, _ = mimetypes.guess_type(target)
+     mime = mime or "application/octet-stream"
+     fs._check_path(target)
+-    return FileResponse(target, media_type=mime)
++    return FileResponse(target, media_type=mime, filename=os.path.basename(target), content_disposition_type="inline")
+
+
+ @app.get(

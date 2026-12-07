@@ -1,0 +1,18 @@
+[Unit]
+Description=Open WebUI behind the Rainy SSO gateway
+Requires=rainy-sso-webui.socket
+After=rainy-sso-webui.socket
+
+[Service]
+Type=exec
+User=rainy
+Group=rainy
+UMask=0077
+NoNewPrivileges=yes
+WorkingDirectory=/home/rainy/.local/state/research-webui
+Environment=PATH=/home/rainy/.local/share/research-webui/venv/bin:/home/rainy/.local/bin:/usr/local/bin:/usr/bin:/bin
+LoadCredential=webui-signing-key:/etc/rainy-sso/webui-signing-key
+ExecStartPre=+/usr/local/lib/rainy-sso/webui-control check-legacy-stopped
+ExecStart=/home/rainy/.local/share/research-webui/venv/bin/python -I /usr/local/lib/rainy-sso/webui-launch
+Restart=on-failure
+RestartSec=8

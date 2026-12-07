@@ -156,6 +156,10 @@ class Output:
             self.content += text
         await self.flush()
 
+    async def visualization(self, card):
+        self.items.append(card)
+        await self.flush(force=True, persist=True)
+
     async def tool(self, call_id, name, arguments, provider_data=None, result=None, done=False):
         item = next((i for i in self.items if i.get('call_id') == call_id and i['type'] == 'function_call'), None)
         if item is None:

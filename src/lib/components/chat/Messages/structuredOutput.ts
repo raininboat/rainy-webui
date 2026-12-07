@@ -59,6 +59,14 @@ export type OutputDetailToken = {
 export type OutputDisplayItem =
 	| { type: 'visualization'; id: string; call: OutputItem; result?: OutputItem }
 	| {
+			type: 'codex_visualization';
+			id: string;
+			artifactId: string;
+			status: 'completed' | 'unavailable';
+			title?: string;
+			mode?: 'wide';
+	  }
+	| {
 			type: 'message';
 			id: string;
 			text: string;
@@ -435,6 +443,21 @@ export function buildOutputDisplayItems(output: OutputItem[] = []): OutputDispla
 		}
 
 		if (isHiddenToolCall(item)) {
+			return;
+		}
+
+		if (item.type === 'codex_visualization') {
+			if (item.id && (item.status === 'completed' || item.status === 'unavailable')) {
+				flushDetails();
+				displayItems.push({
+					type: item.type,
+					id: `codex-visualization:${item.id}`,
+					artifactId: item.id,
+					status: item.status,
+					title: typeof item.title === 'string' ? item.title : undefined,
+					mode: item.mode === 'wide' ? item.mode : undefined
+				});
+			}
 			return;
 		}
 

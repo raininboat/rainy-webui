@@ -4,6 +4,28 @@ import asyncio
 import contextlib
 import json
 
+from .codex_visualizations import MAX_CARDS, REF_START, VisualizationStage, visualization_parts
+
+
+class AgentMessageText:
+    """Stream ordinary text and hold a possible Visualize marker for the completed event."""
+
+    def __init__(self):
+        self.pending = ''
+        self.sent = 0
+
+    def take_delta(self, delta):
+        self.pending += delta
+        limit = self.pending.find(REF_START)
+        if limit == -1:
+            prefix = next(
+                (size for size in range(len(REF_START) - 1, 0, -1) if self.pending.endswith(REF_START[:size])), 0
+            )
+            limit = len(self.pending) - prefix
+        ready, self.pending = self.pending[:limit], self.pending[limit:]
+        self.sent += limit
+        return ready
+
 
 class CodexAppServer:
     def __init__(self, transport):
@@ -65,8 +87,26 @@ class CodexAppServer:
 async def run(transport, output, prompt, images, options):
     client = CodexAppServer(transport)
     thread_id = turn_id = None
+    stage = capture_stage = None
+    message_text = {}
+    completed_messages = set()
+    cards_remaining = MAX_CARDS
+
+    async def send_visualization_text(text, stage=None, offset=0):
+        nonlocal cards_remaining
+        metadata = getattr(output, 'metadata', {})
+        for part in visualization_parts(
+            text, stage, metadata.get('chat_id'), metadata.get('message_id'), offset, card_limit=cards_remaining
+        ):
+            if isinstance(part, dict):
+                cards_remaining -= 1
+                await output.visualization(part)
+            elif part:
+                await output.text(part)
+
     try:
         await client.start()
+        stage = VisualizationStage.for_transport(transport)
         params = {
             'cwd': options['cwd'],
             'model': options['model'],
@@ -76,8 +116,9 @@ async def run(transport, output, prompt, images, options):
         if options.get('approval_mode') == 'auto':
             # Codex's own reviewer approves routine actions; only what it escalates reaches the user.
             params.update(approvalPolicy='on-request', approvalsReviewer='auto_review')
-        if options.get('instructions'):
-            params['developerInstructions'] = options['instructions']
+        instructions = [options.get('instructions'), stage.instructions if stage else None]
+        if any(instructions):
+            params['developerInstructions'] = '\n\n'.join(value for value in instructions if value)
         if options.get('resume'):
             params['threadId'] = options['resume']
         if options.get('resume') and options.get('fork'):
@@ -92,6 +133,11 @@ async def run(transport, output, prompt, images, options):
         output.state['session_id'] = thread_id
         await output.flush(force=True, persist=True)
         turn_options = {}
+        if stage is not None:
+            policy = stage.sandbox_policy(result.get('sandbox'))
+            if policy is not None:
+                turn_options['sandboxPolicy'] = policy
+                capture_stage = stage
         chat_params = options.get('params') or {}
         chat_params = {**chat_params, **(chat_params.get('custom_params') or {})}
         for field, aliases in {
@@ -153,12 +199,36 @@ async def run(transport, output, prompt, images, options):
                     continue
                 await client.send({'id': event['id'], 'result': result})
             elif method == 'item/agentMessage/delta':
-                await output.text(params.get('delta', ''))
+                if params.get('threadId') and params['threadId'] != thread_id:
+                    continue
+                delta = params.get('delta', '')
+                item_id = params.get('itemId')
+                if item_id:
+                    delta = message_text.setdefault(item_id, AgentMessageText()).take_delta(delta)
+                if delta:
+                    await output.text(delta)
             elif method in {'item/reasoning/textDelta', 'item/reasoning/summaryTextDelta'}:
                 await output.text(params.get('delta', ''), reasoning=True)
             elif method in {'item/started', 'item/completed'}:
                 item = params.get('item') or {}
-                if item.get('type') not in {'agentMessage', 'userMessage', 'reasoning', 'plan'}:
+                if item.get('type') == 'agentMessage':
+                    item_id, text = item.get('id'), item.get('text')
+                    if (
+                        method != 'item/completed'
+                        or params.get('threadId') != thread_id
+                        or params.get('turnId') != turn_id
+                        or not item_id
+                        or item_id in completed_messages
+                        or not isinstance(text, str)
+                    ):
+                        continue
+                    completed_messages.add(item_id)
+                    stream = message_text.pop(item_id, None)
+                    if stream is None and REF_START not in text:
+                        continue
+                    eligible = item.get('phase') in (None, 'final_answer')
+                    await send_visualization_text(text, capture_stage if eligible else None, stream.sent if stream else 0)
+                elif item.get('type') not in {'userMessage', 'reasoning', 'plan'}:
                     await output.tool(
                         item.get('id', params.get('itemId')),
                         item.get('type', 'agent_tool'),
@@ -173,6 +243,9 @@ async def run(transport, output, prompt, images, options):
                     continue
                 if turn.get('status') == 'failed' or turn.get('error'):
                     raise ValueError(str(turn.get('error') or 'Codex turn failed'))
+                for stream in message_text.values():
+                    if stream.pending:
+                        await send_visualization_text(stream.pending)
                 return
             elif method == 'thread/tokenUsage/updated':
                 usage = (params.get('tokenUsage') or {}).get('last') or {}
@@ -194,3 +267,6 @@ async def run(transport, output, prompt, images, options):
         raise
     finally:
         await client.close()
+        if stage is not None:
+            with contextlib.suppress(OSError):
+                stage.close()

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+bundle=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+[[ $EUID == 0 && $(stat -c '%u:%a' "$bundle") == 0:700 ]] || {
+    echo 'Run from a verified bundle in a private root-owned directory.' >&2
+    exit 1
+}
+[[ $# == 0 ]] || exit 2
+if ! getent group rainy-sso-gateway >/dev/null ||
+   [[ ! -x /home/rainy/.local/share/research-webui/venv/bin/python ]]; then
+    echo 'Install the gateway service account and the existing Open WebUI runtime first.' >&2
+    exit 1
+fi
+
+# Retain deployed locations for the unit and the legacy cutover rollback.
+program=/usr/local/lib/rainy-sso
+config=/etc/rainy-sso
+install -d -m 0700 /run/rainy-sso-install
+exec 8>/run/rainy-sso-install/lock
+flock -n 8 || { echo 'Another installation is in progress.' >&2; exit 1; }
+if [[ ! -e $config/webui-signing-key ]]; then
+    secret=$(mktemp "$config/.webui-signing-key.XXXXXX")
+    trap 'rm -f -- "$secret"' EXIT
+    openssl rand -hex 32 > "$secret"
+    mv -fT -- "$secret" "$config/webui-signing-key"
+fi
+install -m 0755 "$bundle"/{webui-control,webui-launch,webui-account.py} "$program/"
+install -m 0644 "$bundle/legacy-guard.conf" "$program/"
+install -m 0644 "$bundle"/rainy-sso-webui.{socket,service} /etc/systemd/system/
+install -m 0644 "$bundle/rainy-sso-webui.conf" /etc/tmpfiles.d/
+systemd-tmpfiles --create /etc/tmpfiles.d/rainy-sso-webui.conf
+install -m 0644 "$bundle/codex-visualization-preview.py" "$program/"
+install -m 0644 "$bundle/rainy-codex-preview.service" /etc/systemd/system/
+install -m 0644 "$bundle/rainy-codex-preview.sysusers" /etc/sysusers.d/rainy-codex-preview.conf
+systemd-sysusers /etc/sysusers.d/rainy-codex-preview.conf
+install -D -m 0644 "$bundle/codex-visualization-chat.conf" \
+    /etc/systemd/system/rainy-sso-webui.service.d/70-codex-visualization.conf
+systemctl daemon-reload
+echo 'The private Chat service files are installed.'

@@ -19,7 +19,7 @@
 
 	export let showSetDefault = true;
 	export let triggerClassName = 'text-lg';
-	export let className = undefined;
+	export let className: string | undefined = undefined;
 	export let placement: 'top' | 'bottom' | 'auto' = 'bottom';
 	export let align: 'start' | 'end' = 'start';
 
