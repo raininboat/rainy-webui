@@ -16,6 +16,7 @@
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Knobs from '$lib/components/icons/Knobs.svelte';
 	import { localizeModelControls, resolveLocalizedModelName } from '$lib/utils/localizedContent';
+	import { getChatModelControls } from '$lib/utils/chatModelControls';
 	import { getChatContext } from '$lib/components/chat/context';
 
 	const { models } = getChatContext();
@@ -24,13 +25,14 @@
 	export let selectedModels: string[] = [];
 	export let chatFiles: any[] = [];
 	export let params: Record<string, any> = {};
-	export let onParamChange: (key: string, value: unknown) => void = () => {};
+	export let onParamChange: (key: string, value: unknown) => Promise<void> | void = () => {};
 	export let modelPicker: Snippet<[boolean]> | undefined = undefined;
 	export let openModelPicker: () => Promise<void> | void = () => {};
 	let controlsOpen = false;
 	$: controlsAllowed = $user?.role === 'admin' || ($user?.permissions?.chat?.controls ?? true);
 	let saving = false;
-	$: modelControls = $settings?.params?.model_controls ?? {};
+	$: accountModelControls = $settings?.params?.model_controls ?? {};
+	$: modelControls = getChatModelControls(accountModelControls, params.model_controls);
 	let active: {
 		model: Model;
 		key: string;
@@ -101,15 +103,33 @@
 		? 'bg-base-200 dark:bg-base-800'
 		: 'bg-base-50/70 dark:bg-base-800/60';
 	const select = async (modelId: string, controlId: string, value: string) => {
-		const previous = modelControls;
-		const modelOptions = { ...modelControls[modelId] };
+		if (controlId === 'reasoning_effort') {
+			const previous = params.model_controls;
+			const overrides = getChatModelControls(undefined, previous);
+			const next = value ? { ...overrides, [modelId]: { reasoning_effort: value } } : overrides;
+			if (!value) delete next[modelId];
+			params = { ...params, model_controls: next };
+			saving = true;
+			try {
+				await onParamChange('model_controls', next);
+			} catch (error) {
+				if (params.model_controls === next) params = { ...params, model_controls: previous };
+				toast.error(String(error));
+			} finally {
+				saving = false;
+			}
+			return;
+		}
+
+		const previous = accountModelControls;
+		const modelOptions = { ...accountModelControls[modelId] };
 		if (value) modelOptions[controlId] = value;
 		else delete modelOptions[controlId];
 		settings.set({
 			...$settings,
 			params: {
 				...$settings.params,
-				model_controls: { ...modelControls, [modelId]: modelOptions }
+				model_controls: { ...accountModelControls, [modelId]: modelOptions }
 			}
 		});
 		saving = true;

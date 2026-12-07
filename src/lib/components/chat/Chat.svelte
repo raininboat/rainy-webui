@@ -161,6 +161,7 @@
 	import { createOpenAITextStream } from '$lib/apis/streaming';
 	import { getFunctions } from '$lib/apis/functions';
 	import { initiateOAuthRedirect } from '$lib/apis/configs';
+	import { getChatModelControls } from '$lib/utils/chatModelControls';
 
 	import Banner from '../common/Banner.svelte';
 	import MessageInput from '$lib/components/chat/MessageInput.svelte';
@@ -723,7 +724,7 @@
 		messageInput?.focus({ preventScroll: true });
 	};
 
-	let params = {};
+	let params: Record<string, any> = {};
 	let chatVariables = {};
 	let showChatVariablesModal = false;
 	let loadedChatIdProp = '';
@@ -3171,6 +3172,8 @@
 			.map((m) => m.id);
 
 		const defaultModels = normalizeSelectedModels();
+		const pendingToolId = sessionStorage.getItem('pendingOAuthToolId');
+		selectedModels = defaultModels;
 		let agentModels: Promise<void> | null = null;
 
 		let modelSearch = '';
@@ -3222,20 +3225,17 @@
 					if (signal.aborted) return;
 				}
 				selectedModels = normalizeSelectedModels(destinationFolder.data?.model_ids ?? []);
-			} else {
-				if (sessionStorage.selectedModels) {
-					// Set from session storage (temporary selection)
-					selectedModels = JSON.parse(sessionStorage.selectedModels);
-					sessionStorage.removeItem('selectedModels');
-				} else {
-					if ($settings?.models) {
-						// Set from user settings
-						selectedModels = $settings?.models;
-					} else if (defaultModels && defaultModels.length > 0) {
-						// Set from default models
-						selectedModels = defaultModels;
+			} else if (pendingToolId && sessionStorage.selectedModels) {
+				// An OAuth return restores the interrupted draft, not a new chat's defaults.
+				try {
+					const draftModels = JSON.parse(sessionStorage.selectedModels);
+					if (Array.isArray(draftModels) && draftModels.every((id) => typeof id === 'string')) {
+						selectedModels = draftModels;
 					}
+				} catch {
+					// A corrupt draft falls back to the configured defaults.
 				}
+				sessionStorage.removeItem('selectedModels');
 			}
 
 			// Unavailable & hidden models filtering
@@ -3307,6 +3307,18 @@
 
 		chatFiles = [];
 		params = {};
+		if (pendingToolId) {
+			const draftControlState = sessionStorage.getItem('oauthDraftModelControls');
+			sessionStorage.removeItem('oauthDraftModelControls');
+			if (draftControlState) {
+				try {
+					const { userId, controls } = JSON.parse(draftControlState);
+					if (userId === $user?.id) params.model_controls = controls;
+				} catch {
+					// The interrupted draft can still use its default model controls.
+				}
+			}
+		}
 		chatVariables = {};
 		taskIds = null;
 		chatTasks = [];
@@ -3372,7 +3384,6 @@
 		}
 
 		// Restore tool selection after OAuth redirect
-		const pendingToolId = sessionStorage.getItem('pendingOAuthToolId');
 		if (pendingToolId) {
 			sessionStorage.removeItem('pendingOAuthToolId');
 			if (!selectedToolIds.includes(pendingToolId) && !isSystemOAuthTool(pendingToolId)) {
@@ -5372,7 +5383,10 @@
 				params: {
 					...$settings?.params,
 					...Object.fromEntries(Object.entries(params).filter(([, value]) => value !== null)),
-					model_controls: $settings?.params?.model_controls ?? {},
+					model_controls: getChatModelControls(
+						$settings?.params?.model_controls,
+						params.model_controls
+					),
 					stop: getStopTokens()
 				},
 
@@ -5512,6 +5526,8 @@
 					res.chat_id !== _chatId &&
 					($chatId === _chatId || $chatId === res.chat_id)
 				) {
+					const draftParams = structuredClone(params);
+					delete draftParams.model_controls;
 					chatRequestQueues.update((q) => {
 						if (!q[_chatId]?.length) return q;
 
@@ -5545,9 +5561,9 @@
 							window.history.replaceState(window.history.state, '', `/c/${res.chat_id}`);
 						await refreshChatList(localStorage.token);
 
-						// Save chat params omitted from the completion request; the backend already saves files.
-						if (Object.keys(params).length > 0) {
-							await updateChatParams(localStorage.token, res.chat_id, params);
+						// The backend already saved files and the initial reasoning choices.
+						if (Object.keys(draftParams).length > 0) {
+							await updateChatParams(localStorage.token, res.chat_id, draftParams);
 						}
 					}
 					await processNextInQueue(res.chat_id);
@@ -5872,6 +5888,7 @@
 	const saveParam = async (key: string, value: unknown) => {
 		if (isShared || !$chatId || $temporaryChat || isTemporaryChatId($chatId)) return;
 		await updateChatParams(localStorage.token, $chatId, { [key]: value }).catch((error) => {
+			if (key === 'model_controls') throw error;
 			toast.error(`${error}`);
 		});
 	};
@@ -5979,6 +5996,10 @@
 		if (tabbed) return;
 		await tick();
 		saveSessionSelectedModels();
+		sessionStorage.setItem(
+			'oauthDraftModelControls',
+			JSON.stringify({ userId: $user?.id, controls: params.model_controls })
+		);
 		await saveDraft(draft, null, false);
 		if (isSystemOAuthTool(tool.id)) {
 			sessionStorage.setItem('pendingOAuthToolId', tool.id);

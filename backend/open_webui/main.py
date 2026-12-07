@@ -1494,6 +1494,11 @@ async def chat_completion(
                                 placeholder['modelIdx'] = assistant_message['modelIdx']
                             history_messages[assistant_message_id] = placeholder
 
+                    reasoning_controls = {}
+                    for control_model_id, choices in model_controls.items():
+                        effort = choices.get('reasoning_effort') if isinstance(choices, dict) else None
+                        if isinstance(effort, str) and effort:
+                            reasoning_controls[control_model_id] = {'reasoning_effort': effort}
                     await Chats.insert_new_chat(
                         chat_id,
                         user.id,
@@ -1504,6 +1509,7 @@ async def chat_completion(
                                 'models': [assistant_message['model_id'] for assistant_message in message_ids],
                                 'machine_id': machine_id_of(model.get('agent')) or form_data.get('machine_id'),
                                 'working_directory': requested_directory or '',
+                                **({'params': {'model_controls': reasoning_controls}} if reasoning_controls else {}),
                                 'history': {
                                     'currentId': all_assistant_ids[0] if all_assistant_ids else user_message_id,
                                     'messages': history_messages,

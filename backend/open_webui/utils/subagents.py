@@ -405,8 +405,15 @@ async def process_pending_internal_messages(
                 'meta': combined_meta,
                 'timestamp': int(time.time()),
             }
+            queued_reasoning_effort = None
             if kind == 'queued':
                 user_message.update(user_id=user.id, user={'id': user.id, 'name': user.name})
+                saved_params = (chat.chat or {}).get('params')
+                saved_controls = saved_params.get('model_controls') if isinstance(saved_params, dict) else None
+                saved_choices = saved_controls.get(model_id) if isinstance(saved_controls, dict) else None
+                queued_reasoning_effort = (
+                    saved_choices.get('reasoning_effort') if isinstance(saved_choices, dict) else None
+                )
                 held_files = [file for message in batch for file in message.get('files') or []]
                 if held_files:
                     user_message['files'] = held_files
@@ -469,9 +476,16 @@ async def process_pending_internal_messages(
                     'content': strip_tool_approval_prompt(strip_deferred_tools_manifest(run['system_prompt'])),
                 }
             ]
+        params = chat_context.get('params') or {}
+        if isinstance(queued_reasoning_effort, str) and queued_reasoning_effort and isinstance(params, dict):
+            controls = params.setdefault('model_controls', {})
+            if isinstance(controls, dict):
+                choices = controls.setdefault(model_id, {})
+                if isinstance(choices, dict):
+                    choices.setdefault('reasoning_effort', queued_reasoning_effort)
         form_data = {
             'model': model_id,
-            'params': chat_context.get('params') or {},
+            'params': params,
             'messages': [
                 *chat_context.get('messages', []),
                 *message_list,
