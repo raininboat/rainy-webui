@@ -135,9 +135,12 @@
 			</div>
 		{/if}
 	{:else if displayItem.type === 'codex_visualization'}
-		{#key `${chatId}:${messageId}`}
+		{#key `${chatId}:${messageId}:${displayItem.artifactId}`}
 			<CodexVisualization
-				artifact={displayItem}
+				artifactId={displayItem.artifactId}
+				title={displayItem.title}
+				mode={displayItem.mode}
+				available={displayItem.status === 'completed'}
 				{chatId}
 				{messageId}
 				allowEmbeds={allowEmbeds && !compactPreview}

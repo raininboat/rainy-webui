@@ -19,6 +19,7 @@ def load_transport():
     env.AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL = True
     machines = ModuleType('open_webui.utils.machines')
     machines.get_machine_url = lambda connection: connection['url']
+    machines.machine_chat_uploads = lambda connection: None
     machines.get_machine_client = machines.resolve_machine_connection = None
     source = Path(__file__).resolve().parents[2] / 'backend/open_webui/utils/agents/transport.py'
     spec = importlib.util.spec_from_file_location('transport_under_test', source)

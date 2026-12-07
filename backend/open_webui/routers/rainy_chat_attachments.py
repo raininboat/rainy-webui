@@ -17,6 +17,8 @@ from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.machines import find_machine_connection, get_machine_url, machine_chat_uploads
 from open_webui.utils.rainy_chat_attachments import (
+    LOCAL_ENDPOINTS,
+    MACHINE_ID,
     ROOT,
     Expired,
     InboxUnavailable,
@@ -26,8 +28,6 @@ from open_webui.utils.rainy_chat_attachments import (
     TooLarge,
 )
 
-MACHINE_ID = 'rainy-workspace'
-LOCAL_ENDPOINTS = {'http://127.0.0.1:17861', 'http://localhost:17861', 'http://[::1]:17861'}
 INLINE_TYPES = {'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp', 'image/avif'}
 EXCHANGE_DIR = Path(os.getenv('RAINY_CHAT_ATTACHMENTS_EXCHANGE_DIR', Path.home() / 'workspace/research/oss-exchange'))
 store = Store(Path(os.getenv('RAINY_CHAT_ATTACHMENTS_ROOT', ROOT)))

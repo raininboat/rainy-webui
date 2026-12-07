@@ -9,7 +9,7 @@ import aiohttp
 from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
-from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
+from open_webui.utils.machines import get_machine_client, get_machine_url, machine_chat_uploads, resolve_machine_connection
 
 
 CONNECT_TIMEOUT = 30
@@ -19,8 +19,10 @@ STABLE_CONNECTION_TIME = 10
 
 class MachineTransport:
     def __init__(self, connection, headers, cookies, user_id):
+        self.machine_id = connection.get('id')
         self.url = get_machine_url(connection)
         self.service = connection.get('service', 'open_terminal')
+        self.chat_uploads = machine_chat_uploads(connection)
         self.headers, self.cookies, self.user_id = headers, cookies, user_id
         self.session_id = None
         self.socket = None

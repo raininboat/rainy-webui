@@ -13,9 +13,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from open_webui.tools.visualizations import MAX_HTML_BYTES
+from open_webui.utils.rainy_chat_attachments import LOCAL_ENDPOINTS, MACHINE_ID
+
 log = logging.getLogger(__name__)
 
-MAX_BYTES = 1024 * 1024
+MAX_BYTES = MAX_HTML_BYTES
 MAX_STAGE_ENTRIES = 64
 MAX_CAPTURES = 8
 MAX_CARDS = 16
@@ -109,21 +112,27 @@ class VisualizationStage:
     @classmethod
     def for_transport(cls, transport):
         configured = os.getenv('CODEX_VISUALIZE_EXECUTOR_URL')
-        if not SAFE_DIRECTORY_OPERATIONS or not configured or configured != getattr(transport, 'url', None):
+        endpoint_url = getattr(transport, 'url', None)
+        if (
+            not SAFE_DIRECTORY_OPERATIONS
+            or getattr(transport, 'machine_id', None) != MACHINE_ID
+            or getattr(transport, 'chat_uploads', None) != 'filesystem'
+            or getattr(transport, 'service', None) != 'open_terminal'
+            or endpoint_url not in ({configured} if configured else LOCAL_ENDPOINTS)
+        ):
             return None
         try:
-            endpoint = urlsplit(configured)
+            endpoint = urlsplit(endpoint_url)
         except ValueError:
             return None
         if (
             endpoint.scheme != 'http'
-            or endpoint.hostname not in {'127.0.0.1', '::1'}
+            or endpoint.hostname not in {'127.0.0.1', 'localhost', '::1'}
             or endpoint.username
             or endpoint.password
             or endpoint.path
             or endpoint.query
             or endpoint.fragment
-            or getattr(transport, 'service', None) != 'open_terminal'
         ):
             return None
         temporary = None
@@ -144,7 +153,9 @@ class VisualizationStage:
         return (
             'When the user requests Visualize or an interactive visualization, use the Visualize skill if available. '
             f'Write a self-contained interactive HTML fragment directly into {self.path} with a lowercase '
-            'hyphenated ASCII name ending in .html. In the final answer, place this reference on its own line, '
+            'hyphenated ASCII name ending in .html. Open WebUI supports at most 256 KiB, SVG, CSS and classic inline '
+            'JavaScript. Use only local controls and the bundled Chart.js (window.Chart) if needed. Do not use external '
+            'assets, script modules, network calls or host APIs. In the final answer, place this reference on its own line, '
             f'replacing the placeholder with the absolute path of the fragment:\n{REF_START}{{"path":"<absolute artifact path>"}}\ue201'
         )
 
@@ -154,7 +165,10 @@ class VisualizationStage:
         roots = sandbox.get('writableRoots', [])
         if not isinstance(roots, list) or not all(isinstance(root, str) for root in roots):
             return None
-        roots = [root for root in roots if not Path(os.path.normpath(root)).is_relative_to(self.path.parent)]
+        normalized = [Path(os.path.abspath(root)) for root in roots]
+        if any(path != self.path.parent and self.path.parent.is_relative_to(path) for path in normalized):
+            return None
+        roots = [root for root, path in zip(roots, normalized) if not path.is_relative_to(self.path.parent)]
         return {**sandbox, 'writableRoots': [*roots, str(self.path)]}
 
     def registered_files(self):

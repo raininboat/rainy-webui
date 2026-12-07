@@ -50,8 +50,10 @@ class Output:
 
 
 class VisualizeTransport(Transport):
+    machine_id = 'rainy-workspace'
     url = 'http://127.0.0.1:17861'
     service = 'open_terminal'
+    chat_uploads = 'filesystem'
     sandbox = {
         'type': 'workspaceWrite',
         'networkAccess': False,
@@ -172,6 +174,29 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
 
 
 class VisualizationStageTests(unittest.TestCase):
+    def test_default_stage_uses_the_registered_local_filesystem_machine(self):
+        transport = VisualizeTransport([])
+        with (
+            tempfile.TemporaryDirectory() as data_dir,
+            patch.dict(os.environ, {'CODEX_VISUALIZE_EXECUTOR_URL': ''}),
+            patch.object(visualize, '_data_path', side_effect=lambda name: Path(data_dir) / name),
+        ):
+            stage = visualize.VisualizationStage.for_transport(transport)
+            self.assertIsNotNone(stage)
+            try:
+                sandbox = {**transport.sandbox, 'writableRoots': [str(stage.path.parent.parent)]}
+                self.assertIsNone(stage.sandbox_policy(sandbox))
+            finally:
+                stage.close()
+            for key, value in (
+                ('machine_id', 'another-machine'),
+                ('url', 'http://127.0.0.1:18000'),
+                ('service', 'tether'),
+                ('chat_uploads', 'api'),
+            ):
+                with self.subTest(key=key), patch.object(transport, key, value):
+                    self.assertIsNone(visualize.VisualizationStage.for_transport(transport))
+
     def test_code_fence_examples_remain_literal_text(self):
         reference = visualize.REF_START + '{"path":"/example.html"}\ue201'
         text = f'````text\n- ````\n    ````\n{reference}\n````\n- ~~~\n  {reference}\n  ~~~\n'

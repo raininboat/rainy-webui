@@ -13,11 +13,13 @@
 	} from '$lib/utils/visualizations/arguments';
 	import {
 		getVisualizationVendor,
+		isolatedVisualizationDocument,
 		visualizationDocument,
 		repairVisualizationHtml
 	} from '$lib/utils/visualizations/frame';
 
-	export let call: OutputItem;
+	export let call: OutputItem | undefined = undefined;
+	export let artifact: VisualizationArguments | undefined = undefined;
 	export let result: OutputItem | undefined = undefined;
 	export let chatId = '';
 	export let messageId = '';
@@ -31,7 +33,8 @@
 	const { chatId: activeChatId, submitPrompt } = getChatContext();
 	const decoder = createVisualizationArgumentDecoder();
 	let ready = false,
-		initialized = false;
+		initialized = false,
+		navigationStopped = false;
 	let runtimeError = '',
 		frameRevision = 0,
 		generation = 0,
@@ -59,11 +62,11 @@
 	}
 
 	$: raw =
-		typeof call.arguments === 'string' ? call.arguments : JSON.stringify(call.arguments ?? {});
+		typeof call?.arguments === 'string' ? call.arguments : JSON.stringify(call?.arguments ?? {});
 	$: decoded = decoder.update(raw);
-	$: args = parseVisualizationArguments(call.arguments);
+	$: args = artifact ?? parseVisualizationArguments(call?.arguments);
 	$: source = args?.html ?? decoded.html;
-	$: accepted = acceptedResult(result);
+	$: accepted = !!artifact || acceptedResult(result);
 	$: enabled = allowEmbeds && !compactPreview;
 	$: execute = $settings?.iframeSandboxAllowScripts ?? true;
 	$: finalKey = accepted && args ? JSON.stringify([args.html, args.libraries, execute]) : '';
@@ -71,13 +74,19 @@
 		submittedKey = '';
 		frameRevision++;
 	}
-	$: token = buildToolCallToken(call, result ? { [call.call_id ?? call.id ?? '']: result } : {});
+	$: token = call
+		? buildToolCallToken(call, result ? { [call.call_id ?? call.id ?? '']: result } : {})
+		: null;
 	$: needsToolDetails =
-		['pending', 'queued', 'requires_approval', 'failed', 'rejected', 'incomplete'].includes(
+		!!call &&
+		(['pending', 'queued', 'requires_approval', 'failed', 'rejected', 'incomplete'].includes(
 			call.status ?? ''
-		) || result?.status === 'failed';
+		) ||
+			result?.status === 'failed');
 	$: title = args?.title ?? decoded.title ?? $i18n.t('Visualization');
-	$: srcdoc = visualizationDocument($config?.ui?.iframe_csp ?? '');
+	$: srcdoc = (artifact ? isolatedVisualizationDocument : visualizationDocument)(
+		$config?.ui?.iframe_csp ?? ''
+	);
 	$: queue(source, args, accepted, execute, ready);
 	$: if (ready) sendContext($i18n.language);
 
@@ -155,6 +164,7 @@
 				channel.postMessage({ type: 'send-message-result', requestId: data.requestId, sent });
 		};
 		if (
+			artifact ||
 			!initialized ||
 			!execute ||
 			!submitPrompt ||
@@ -182,6 +192,7 @@
 
 	function mountFrame(node: HTMLIFrameElement) {
 		const current = ++generation;
+		const isolated = !!artifact;
 		ready = false;
 		initialized = false;
 		runtimeError = '';
@@ -190,19 +201,17 @@
 			loads = 0;
 		let reportedHeight = 1;
 		const resize = () => {
-			node.style.height = `${Math.max(1, reportedHeight)}px`;
+			const height = isolated ? Math.min(1200, reportedHeight) : reportedHeight;
+			node.style.height = `${Math.max(1, height)}px`;
 		};
 		const timeout = setTimeout(() => {
 			if (!ready && generation === current)
 				runtimeError = $i18n.t('Visualization could not start.');
 		}, 10000);
 		const receiveHandshake = async (event: MessageEvent) => {
-			if (
-				event.source !== node.contentWindow ||
-				event.data?.type !== 'visualization:connect-ready' ||
-				connected
-			)
-				return;
+			if (event.source !== node.contentWindow || (isolated && event.origin !== 'null')) return;
+			if (isolated && event.data?.type === 'visualization:stopped') stop();
+			if (event.data?.type !== 'visualization:connect-ready' || connected) return;
 			connected = true;
 			const channel = new MessageChannel();
 			port = channel.port1;
@@ -232,13 +241,15 @@
 				if (generation === current) runtimeError = String(error);
 			}
 		};
+		const stop = () => {
+			port?.close();
+			ready = false;
+			confirmCall?.(false);
+			runtimeError = $i18n.t('Visualization stopped after navigation.');
+			if (isolated) navigationStopped = true;
+		};
 		const onLoad = () => {
-			if (++loads > 1) {
-				port?.close();
-				ready = false;
-				confirmCall?.(false);
-				runtimeError = $i18n.t('Visualization stopped after navigation.');
-			}
+			if (++loads > 1) stop();
 		};
 		node.addEventListener('load', onLoad);
 		window.addEventListener('message', receiveHandshake);
@@ -278,9 +289,13 @@
 	onDestroy(() => confirmCall?.(false));
 </script>
 
-<section class="my-1 min-w-0" aria-label={title} data-visualization-call={call.call_id ?? call.id}>
+<section
+	class="my-1 min-w-0"
+	aria-label={title}
+	data-visualization-call={call?.call_id ?? call?.id}
+>
 	<div class="mb-0.5 text-xs font-medium">{title}</div>
-	{#if needsToolDetails}
+	{#if needsToolDetails && token}
 		<div>
 			<ToolCallDisplay
 				attributes={token.attributes}
@@ -291,7 +306,7 @@
 			/>
 		</div>
 	{/if}
-	{#if enabled}
+	{#if enabled && !navigationStopped}
 		{#key `${chatId}:${messageId}:${frameRevision}`}
 			<iframe
 				use:mountFrame
@@ -299,6 +314,7 @@
 				{title}
 				sandbox="allow-scripts"
 				referrerpolicy="no-referrer"
+				data-codex-visualization-frame={artifact ? '' : undefined}
 				class="block w-full border-0"
 			></iframe>
 		{/key}
