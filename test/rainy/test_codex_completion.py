@@ -13,6 +13,7 @@ from open_webui.utils.agents import codex
 from open_webui.utils.agents import codex_visualization_store as store
 from open_webui.utils.agents import codex_visualizations as visualize
 
+
 @contextmanager
 def isolated_storage(data_dir):
     root = Path(data_dir) / 'staging'
@@ -23,6 +24,7 @@ def isolated_storage(data_dir):
         patch.object(store, 'data_path', side_effect=lambda name: Path(data_dir) / name),
     ):
         yield root
+
 
 class Transport:
     def __init__(self, notifications):

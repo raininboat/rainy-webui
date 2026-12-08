@@ -9,7 +9,12 @@ import aiohttp
 from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
-from open_webui.utils.machines import get_machine_client, get_machine_url, machine_chat_uploads, resolve_machine_connection
+from open_webui.utils.machines import (
+    get_machine_client,
+    get_machine_url,
+    machine_chat_uploads,
+    resolve_machine_connection,
+)
 
 
 CONNECT_TIMEOUT = 30
