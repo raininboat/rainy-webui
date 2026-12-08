@@ -14,6 +14,10 @@ HERE = Path(__file__).resolve().parent
 SOURCE = re.compile(r"""(?:\bfrom\s*|\bimport\s*)["'](\.{1,2}/[^"'\s]+\.js)["']""")
 HINT = re.compile(r'<link href="(/_app/immutable/[^"]+)" rel="(modulepreload|stylesheet)"\s*/?>')
 VERSIONED_PATH = re.compile(r'/_app/(immutable-[0-9a-f]{12})/')
+BOOT = re.compile(
+    r'Promise\.all\(\[\s*import\("([^"]+)"\),\s*import\("([^"]+)"\)\s*\]\)'
+    r'\.then\(\(\[kit, app\]\) => \{\s*kit\.start\(app, element\);\s*\}\);'
+)
 PRELOADER_SCRIPT = re.compile(
     r'<script (?:src="/_app/immutable-[0-9a-f]{12}/preload\.js"|id="rainy-preloader")>.*?</script>',
     re.DOTALL,
@@ -54,6 +58,7 @@ def render_loader(root):
         .read_text()
         .replace('__STATIC_DEPENDENCIES__', json.dumps(graph, separators=(',', ':')))
         .replace('__AUTH_MODULE__', auth_nodes[0])
+        .replace('__BUILD_VERSION__', json.dumps(json.loads((root.parent / 'version.json').read_text())['version']))
     )
 
 
@@ -78,7 +83,7 @@ def prepare(frontend, out):
         raise ValueError('Unexpected Vite preload helper')
     loader = render_loader(root)
     helper = """export function _(run, files, base) {
-  return window.rainyPreload((files || []).map(file => new URL(file, base).href)).then(run).catch(error => {
+  return window.rainyImport(run, files || [], base).catch(error => {
     const event = new Event("vite:preloadError", { cancelable: true });
     event.payload = error;
     if (window.dispatchEvent(event)) throw error;
@@ -105,13 +110,13 @@ def prepare(frontend, out):
     loader = loader.replace('__RELEASE__', tag)
     (tree / 'preload.js').write_text(loader)
     boot = HINT.sub('', original).replace('/_app/immutable/', '/_app/' + alias + '/')
-    if boot.count('Promise.all([\n') != 1:
+    entries = BOOT.findall(boot)
+    if len(entries) != 1 or any(not path.startswith(f'/_app/{alias}/entry/') for path in entries[0]):
         raise ValueError('Unexpected Svelte boot script')
     paths = [s.replace('/_app/immutable/', '/_app/' + alias + '/') for s, _ in hints]
-    boot = boot.replace(
-        'Promise.all([\n',
-        'window.rainyPreload(' + json.dumps(paths, separators=(',', ':')) + ').then(() => Promise.all([\n',
-    ).replace(']).then(([kit, app])', '])).then(([kit, app])')
+    boot_args = ','.join(json.dumps(arg, separators=(',', ':')) for arg in (paths, entries[0]))
+    boot = BOOT.sub(lambda _: f'window.rainyStart({boot_args}, ([kit, app]) => kit.start(app, element));', boot)
+    boot = boot.replace('data-sveltekit-preload-data="hover"', 'data-sveltekit-preload-code="hover"')
     boot = boot.replace('</head>', inline_loader(loader) + '\n</head>')
     (out / 'index.html').write_text(boot)
     (out / 'source.sha256').write_text(hashlib.sha256(original.encode()).hexdigest())
@@ -121,7 +126,7 @@ def prepare(frontend, out):
 def update_loader(frontend, out):
     original = (frontend / 'index.html').read_bytes().decode()
     namespaces = set(VERSIONED_PATH.findall(original))
-    if len(namespaces) != 1 or 'window.rainyPreload(' not in original:
+    if len(namespaces) != 1 or 'window.rainyStart(' not in original:
         raise ValueError('Expected an active versioned Open WebUI index')
     active = namespaces.pop()
     root = frontend / '_app' / active
