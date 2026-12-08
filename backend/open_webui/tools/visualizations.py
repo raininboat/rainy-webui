@@ -41,6 +41,11 @@ await openwebui.sendMessage(text) requests a user-confirmed follow-up and return
 {sent:boolean}. Never assume access to chat history, credentials, or storage."""
 
 
+def visualization_libraries(html: str) -> list[str]:
+    scripts = re.findall(r'<script\b[^<>]*>(.*?)(?:</script|$)', html, re.IGNORECASE | re.DOTALL)
+    return ['chartjs'] if any(re.search(r'new\s+(?:window\.)?Chart\s*\(', script) for script in scripts) else []
+
+
 async def render_visualization(
     title: str,
     html: str,
@@ -64,8 +69,6 @@ async def render_visualization(
         return {'error': 'html exceeds the 256 KiB limit'}
     if libraries is not None and libraries not in ([], ['chartjs']):
         return {'error': 'libraries must be [] or ["chartjs"]'}
-    scripts = re.findall(r'<script\b[^<>]*>(.*?)(?:</script|$)', html, re.IGNORECASE | re.DOTALL)
-    uses_chartjs = any(re.search(r'new\s+(?:window\.)?Chart\s*\(', script) for script in scripts)
-    if uses_chartjs and libraries != ['chartjs']:
+    if visualization_libraries(html) and libraries != ['chartjs']:
         return {'error': 'html uses Chart.js, so libraries must be ["chartjs"]'}
     return {'status': 'accepted'}

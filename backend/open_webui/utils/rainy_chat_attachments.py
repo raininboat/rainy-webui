@@ -20,6 +20,8 @@ from uuid import uuid4
 
 
 ROOT = Path.home() / '.local/state/research-webui/chat-attachments'
+MACHINE_ID = 'rainy-workspace'
+LOCAL_ENDPOINTS = {'http://127.0.0.1:17861', 'http://localhost:17861', 'http://[::1]:17861'}
 EXCHANGE_TOOL = '/usr/local/lib/rainy-sso/rainy-exchange'
 TTL_SECONDS = 24 * 60 * 60
 CHUNK_SIZE = 1024 * 1024

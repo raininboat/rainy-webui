@@ -22,6 +22,7 @@ from open_webui.models.chat_messages import ChatMessage, ChatMessages
 from open_webui.models.folders import Folders
 from open_webui.models.tags import Tags, delete_resource_tags, get_tag_id, resource_tag_filter
 from open_webui.tasks import has_active_tasks
+from open_webui.utils.agents.codex_visualization_store import remove_chat_visualizations
 from open_webui.utils.misc import get_output_text, sanitize_data_for_db, sanitize_text_for_db
 from open_webui.utils.session_records import has_pending_tool_approval
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -1430,6 +1431,7 @@ class ChatTable:
 
                 updated_chat = ChatModel.model_validate(chat_item).model_copy(update={'chat': chat})
 
+            await remove_chat_visualizations([id], deleted_ids)
             return updated_chat
         except Exception:
             return None
@@ -2940,6 +2942,7 @@ class ChatTable:
                 )
                 await session.execute(delete(Chat).filter_by(id=id))
                 await session.commit()
+                await remove_chat_visualizations([id])
                 await emit_changes(recipients)
 
                 return True and await self.delete_shared_chat_by_chat_id(id, db=session)
@@ -2960,8 +2963,10 @@ class ChatTable:
                         ChatViewState.chat_id.in_(select(Chat.id).filter_by(id=id, user_id=user_id))
                     )
                 )
-                await session.execute(delete(Chat).filter_by(id=id, user_id=user_id))
+                deleted = await session.execute(delete(Chat).filter_by(id=id, user_id=user_id))
                 await session.commit()
+                if deleted.rowcount > 0:
+                    await remove_chat_visualizations([id])
                 await emit_changes(recipients)
 
                 return True and await self.delete_shared_chat_by_chat_id(id, db=session)
@@ -2973,7 +2978,7 @@ class ChatTable:
             async with get_async_db_context(db) as session:
                 await self.delete_shared_chats_by_user_id(user_id, db=session)
 
-                chat_id_subquery = select(Chat.id).filter_by(user_id=user_id).scalar_subquery()
+                chat_ids = (await session.scalars(select(Chat.id).filter_by(user_id=user_id))).all()
                 await session.execute(
                     update(AutomationRun)
                     .filter(AutomationRun.chat_id.in_(select(Chat.id).filter_by(user_id=user_id)))
@@ -2991,6 +2996,7 @@ class ChatTable:
                 )
                 await session.execute(delete(Chat).filter_by(user_id=user_id))
                 await session.commit()
+                await remove_chat_visualizations(chat_ids)
                 await emit_changes(recipients)
 
                 return True
@@ -3016,6 +3022,7 @@ class ChatTable:
                         ),
                     ),
                 )
+                chat_ids = (await session.scalars(chat_ids_stmt)).all()
                 await session.execute(
                     update(AutomationRun).filter(AutomationRun.chat_id.in_(chat_ids_stmt)).values(chat_id=None)
                 )
@@ -3031,6 +3038,7 @@ class ChatTable:
                 await session.execute(delete(ChatViewState).where(ChatViewState.chat_id.in_(chat_ids_stmt)))
                 await session.execute(delete(Chat).where(Chat.id.in_(chat_ids_stmt)))
                 await session.commit()
+                await remove_chat_visualizations(chat_ids)
                 await emit_changes(recipients)
 
                 return True

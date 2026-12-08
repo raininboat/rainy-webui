@@ -1,6 +1,7 @@
 """Regressions for Codex completion notifications on a shared connection."""
 
 import asyncio
+from contextlib import contextmanager
 import json
 import os
 import tempfile
@@ -9,8 +10,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 from open_webui.utils.agents import codex
+from open_webui.utils.agents import codex_visualization_store as store
 from open_webui.utils.agents import codex_visualizations as visualize
 
+@contextmanager
+def isolated_storage(data_dir):
+    root = Path(data_dir) / 'staging'
+    root.mkdir(mode=0o700)
+    with (
+        patch.object(visualize, 'STAGING_ROOT', root),
+        patch.object(visualize, '_bounded_staging_volume', return_value=True),
+        patch.object(store, 'data_path', side_effect=lambda name: Path(data_dir) / name),
+    ):
+        yield root
 
 class Transport:
     def __init__(self, notifications):
@@ -50,8 +62,10 @@ class Output:
 
 
 class VisualizeTransport(Transport):
+    machine_id = 'rainy-workspace'
     url = 'http://127.0.0.1:17861'
     service = 'open_terminal'
+    chat_uploads = 'filesystem'
     sandbox = {
         'type': 'workspaceWrite',
         'networkAccess': False,
@@ -152,7 +166,7 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
         with (
             tempfile.TemporaryDirectory() as data_dir,
             patch.dict(os.environ, {'CODEX_VISUALIZE_EXECUTOR_URL': transport.url}),
-            patch.object(visualize, '_data_path', side_effect=lambda name: Path(data_dir) / name),
+            isolated_storage(data_dir),
         ):
             await asyncio.wait_for(
                 codex.run(transport, output, 'test', [], {'cwd': '/tmp', 'model': 'test'}), timeout=2
@@ -166,12 +180,39 @@ class CompletionTests(unittest.IsolatedAsyncioTestCase):
                 transport.policy, {**transport.sandbox, 'writableRoots': ['/already-writable', str(transport.stage)]}
             )
             self.assertFalse(transport.stage.exists())
-            self.assertEqual(visualize.read_visualization('chat', 'message', card['id']), b'<input type="range">')
-            self.assertIsNone(visualize.read_visualization('another-chat', 'message', card['id']))
-            self.assertIsNone(visualize.read_visualization('chat', 'another-message', card['id']))
+            self.assertEqual(store.read_visualization('chat', 'message', card['id']), b'<input type="range">')
+            self.assertIsNone(store.read_visualization('another-chat', 'message', card['id']))
+            self.assertIsNone(store.read_visualization('chat', 'another-message', card['id']))
 
 
 class VisualizationStageTests(unittest.TestCase):
+    def test_default_stage_uses_the_registered_local_filesystem_machine(self):
+        transport = VisualizeTransport([])
+        with (
+            tempfile.TemporaryDirectory() as data_dir,
+            patch.dict(os.environ, {'CODEX_VISUALIZE_EXECUTOR_URL': ''}),
+            isolated_storage(data_dir),
+        ):
+            stage = visualize.VisualizationStage.for_transport(transport)
+            self.assertIsNotNone(stage)
+            try:
+                sandbox = {**transport.sandbox, 'writableRoots': [str(stage.path.parent.parent)]}
+                self.assertIsNone(stage.sandbox_policy(sandbox))
+                with patch.object(visualize, '_bounded_staging_volume', return_value=False):
+                    self.assertIsNone(visualize.VisualizationStage.for_transport(transport))
+                with patch.object(visualize, 'snapshot_space_available', return_value=False):
+                    self.assertIsNone(visualize.VisualizationStage.for_transport(transport))
+            finally:
+                stage.close()
+            for key, value in (
+                ('machine_id', 'another-machine'),
+                ('url', 'http://127.0.0.1:18000'),
+                ('service', 'tether'),
+                ('chat_uploads', 'api'),
+            ):
+                with self.subTest(key=key), patch.object(transport, key, value):
+                    self.assertIsNone(visualize.VisualizationStage.for_transport(transport))
+
     def test_code_fence_examples_remain_literal_text(self):
         reference = visualize.REF_START + '{"path":"/example.html"}\ue201'
         text = f'````text\n- ````\n    ````\n{reference}\n````\n- ~~~\n  {reference}\n  ~~~\n'
@@ -200,7 +241,7 @@ class VisualizationStageTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as data_dir,
             patch.dict(os.environ, {'CODEX_VISUALIZE_EXECUTOR_URL': transport.url}),
-            patch.object(visualize, '_data_path', side_effect=lambda name: Path(data_dir) / name),
+            isolated_storage(data_dir),
         ):
             stage = visualize.VisualizationStage.for_transport(transport)
             self.addCleanup(stage.close)
@@ -216,7 +257,7 @@ class VisualizationStageTests(unittest.TestCase):
                 [card] = visualize.visualization_parts(reference, stage, 'chat', message)
                 self.assertEqual(card['status'], 'completed' if index < visualize.MAX_CAPTURES else 'unavailable')
                 self.assertEqual(
-                    visualize.read_visualization('chat', message, card['id']),
+                    store.read_visualization('chat', message, card['id']),
                     b'<input type="range">' if index < visualize.MAX_CAPTURES else None,
                 )
 
@@ -225,7 +266,7 @@ class VisualizationStageTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as data_dir,
             patch.dict(os.environ, {'CODEX_VISUALIZE_EXECUTOR_URL': transport.url}),
-            patch.object(visualize, '_data_path', side_effect=lambda name: Path(data_dir) / name),
+            isolated_storage(data_dir),
         ):
             outside = Path(data_dir) / 'outside.html'
             outside.write_text('outside')
@@ -248,7 +289,7 @@ class VisualizationStageTests(unittest.TestCase):
                         reference = visualize.REF_START + json.dumps({'path': path}) + '\ue201'
                         [card] = visualize.visualization_parts(reference, stage, 'chat', 'message')
                         self.assertEqual(card['status'], 'unavailable')
-                        self.assertIsNone(visualize.read_visualization('chat', 'message', card['id']))
+                        self.assertIsNone(store.read_visualization('chat', 'message', card['id']))
             finally:
                 stage.close()
                 other_stage.close()

@@ -13,13 +13,65 @@ const styles = `
 *{box-sizing:border-box}h1,h2,h3,h4,h5,h6,strong,b,th{font-weight:500}h1,h2,h3,h4,h5,h6,p,ul,ol,figure{margin:0.25rem 0}ul,ol{padding-inline-start:1.25rem}body{margin:0;padding:0;font-size:0.90625rem}#visualization-root{display:flow-root;min-width:0}svg{max-width:100%;height:auto}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea,summary{accent-color:var(--owui-accent)}button,input,select,textarea{border:0.0625rem solid var(--owui-border);border-radius:0.375rem;padding:0.1875rem 0.375rem;background:var(--owui-surface)}button,summary{cursor:pointer}button:hover{filter:brightness(.95)}label{display:block;margin:0.25rem 0}input[type=range]{width:100%;padding:0}table{border-collapse:collapse;width:100%}th,td{text-align:start;border-bottom:0.0625rem solid var(--owui-border);padding:0.25rem 0.375rem}details{padding:0.25rem 0}:focus-visible{outline:0.125rem solid var(--owui-accent);outline-offset:0.1875rem}.chart-container{position:relative;width:100%;min-width:0;height:15rem}:root[data-reduced-motion=true] *{animation:none!important;transition:none!important}
 `;
 
-export function visualizationDocument(additionalCsp = '') {
+export function visualizationDocument(additionalCsp = '', allowFollowUp = true) {
 	// Only trusted code is serialized here; generated content travels over the port.
-	const code = `(${visualizationRuntime.toString()})(${findSafeCut.toString()});`;
+	const code = `(${visualizationRuntime.toString()})(${findSafeCut.toString()},${allowFollowUp});`;
 	const safeCode = code.replace(/<\/script/gi, '<\\/script');
 	let html = `<!doctype html><html><head><meta charset="utf-8"><style>${styles}</style></head><body><main id="visualization-root" inert></main><script>${safeCode}</script></body></html>`;
 	html = injectCsp(html, VISUALIZATION_CSP);
 	return additionalCsp ? injectCsp(html, additionalCsp) : html;
+}
+
+function isolatedVisualizationHost(source: string) {
+	const frame = document.createElement('iframe');
+	frame.title = 'Visualization';
+	frame.sandbox.add('allow-scripts');
+	frame.referrerPolicy = 'no-referrer';
+	let childReady = false;
+	let connected = false;
+	let loaded = false;
+	const stopped = () => parent.postMessage({ type: 'visualization:stopped' }, '*');
+
+	window.addEventListener('message', (event) => {
+		if (
+			event.source === frame.contentWindow &&
+			event.origin === 'null' &&
+			event.data?.type === 'visualization:connect-ready' &&
+			!childReady
+		) {
+			childReady = true;
+			parent.postMessage({ type: 'visualization:connect-ready' }, '*');
+		} else if (
+			event.source === parent &&
+			event.data?.type === 'visualization:connect' &&
+			childReady &&
+			!connected &&
+			event.ports[0]
+		) {
+			connected = true;
+			frame.contentWindow?.postMessage({ type: 'visualization:connect' }, '*', [event.ports[0]]);
+		}
+	});
+	frame.addEventListener('load', () => {
+		if (loaded) stopped();
+		loaded = true;
+	});
+	window.addEventListener('securitypolicyviolation', (event) => {
+		if (event.effectiveDirective === 'frame-src') stopped();
+	});
+	frame.src = source;
+	document.body.append(frame);
+}
+
+export function isolatedVisualizationDocument(additionalCsp = '') {
+	// A trusted outer frame limits where its child can navigate, including after code starts.
+	const source = `data:text/html;charset=utf-8,${encodeURIComponent(visualizationDocument(additionalCsp, false))}`;
+	const code = `(${isolatedVisualizationHost.toString()})(${JSON.stringify(source)});`.replace(
+		/<\/script/gi,
+		'<\\/script'
+	);
+	const html = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}iframe{display:block;width:100%;height:100vh;border:0}</style></head><body><script>${code}</script></body></html>`;
+	return injectCsp(html, VISUALIZATION_CSP.replace("frame-src 'none'", 'frame-src data:'));
 }
 
 const sources = new Map<string, Promise<string>>();

@@ -1,5 +1,5 @@
 // This function is serialized into the opaque iframe. Keep it independent of module globals.
-export function visualizationRuntime(safeCut: (source: string) => number) {
+export function visualizationRuntime(safeCut: (source: string) => number, allowFollowUp: boolean) {
 	type Context = {
 		theme: string;
 		language: string;
@@ -67,6 +67,7 @@ export function visualizationRuntime(safeCut: (source: string) => number) {
 		},
 		sendMessage(text) {
 			if (
+				!allowFollowUp ||
 				!initialized ||
 				requests.size ||
 				typeof text !== 'string' ||

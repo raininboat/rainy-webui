@@ -1,0 +1,12 @@
+[Unit]
+Description=Bounded temporary storage for the Chat Visualize renderer
+Before=rainy-sso-webui.service
+
+[Mount]
+What=tmpfs
+Where=/run/rainy/visualize
+Type=tmpfs
+Options=mode=0700,uid=1001,gid=1001,size=32M,nr_inodes=2048,nosuid,nodev,noexec
+
+[Install]
+WantedBy=rainy-sso-webui.service

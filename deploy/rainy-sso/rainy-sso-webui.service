@@ -1,6 +1,7 @@
 [Unit]
 Description=Open WebUI behind the Rainy SSO gateway
 Requires=rainy-sso-webui.socket
+Wants=run-rainy-visualize.mount
 After=rainy-sso-webui.socket
 
 [Service]

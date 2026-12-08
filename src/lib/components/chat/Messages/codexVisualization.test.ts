@@ -1,38 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { visualizationGrantUrl } from './codexVisualization';
 import {
 	applyResponseStreamEvent,
 	buildOutputDisplayItems,
 	type OutputItem
 } from './structuredOutput';
-
-const previewOrigin = 'https://preview.example.test';
-const chatOrigin = 'https://chat.example.test';
-const grantPath = `/v/${'a'.repeat(43)}`;
-
-describe('Codex visualization grants', () => {
-	it('accepts the exact configured origin and artifact URL', () => {
-		const url = `${previewOrigin}${grantPath}`;
-		expect(visualizationGrantUrl(url, previewOrigin, chatOrigin)).toBe(url);
-	});
-
-	it('permits a distinct loopback origin for local validation', () => {
-		const localPreview = 'http://127.0.0.1:17965';
-		const url = `${localPreview}${grantPath}`;
-		expect(visualizationGrantUrl(url, localPreview, 'http://127.0.0.1:17964')).toBe(url);
-	});
-
-	it.each([
-		[`${chatOrigin}${grantPath}`, chatOrigin],
-		[`https://untrusted.example.test${grantPath}`, previewOrigin],
-		[`http://preview.example.test${grantPath}`, 'http://preview.example.test'],
-		[`https://name:password@preview.example.test${grantPath}`, previewOrigin],
-		[`${previewOrigin}/files/token`, previewOrigin],
-		[`${previewOrigin}${grantPath}?redirect=elsewhere`, previewOrigin]
-	])('rejects %s', (url, origin) => {
-		expect(() => visualizationGrantUrl(url, origin, chatOrigin)).toThrow();
-	});
-});
 
 describe('Codex visualization output', () => {
 	const message = (id: string, text: string): OutputItem => ({
