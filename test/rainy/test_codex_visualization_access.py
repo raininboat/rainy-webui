@@ -68,3 +68,18 @@ class CodexVisualizationAccessTests(unittest.IsolatedAsyncioTestCase):
                     await router.get_visualization('chat', 'reply', artifact, 'user')
                 self.assertEqual(error.exception.status_code, 404)
                 read.assert_not_called()
+
+    async def test_authorized_saved_card_with_removed_snapshot_returns_gone(self):
+        card = {'type': 'codex_visualization', 'id': self.artifact, 'status': 'completed'}
+        chats = SimpleNamespace(
+            has_chat_access=AsyncMock(return_value=True),
+            get_message_by_id_and_message_id=AsyncMock(return_value={'role': 'assistant', 'output': [card]}),
+        )
+        router = load_router(chats)
+        with (
+            patch.object(router, 'read_visualization', return_value=None),
+            self.assertRaises(HTTPException) as error,
+        ):
+            await router.get_visualization('chat', 'reply', self.artifact, 'user')
+        self.assertEqual(error.exception.status_code, 410)
+        self.assertEqual(error.exception.headers, {'Cache-Control': 'no-store'})

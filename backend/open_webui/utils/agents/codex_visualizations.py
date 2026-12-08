@@ -202,7 +202,6 @@ class VisualizationStage:
         data = read_regular_file(self.fd, name, MAX_BYTES)
         if data is None:
             return False
-        data.decode('utf-8')
         if not save_visualization(chat_id, message_id, artifact_id, data):
             return False
         self.captures += 1

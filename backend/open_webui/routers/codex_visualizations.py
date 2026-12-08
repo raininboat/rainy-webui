@@ -37,7 +37,7 @@ async def get_visualization(chat_id: str, message_id: str, artifact_id: str, use
 
     snapshot = await asyncio.to_thread(read_visualization, chat_id, message_id, artifact_id)
     if snapshot is None:
-        raise HTTPException(404, 'Visualization not found.')
+        raise HTTPException(410, 'The saved visualization is unavailable.', headers={'Cache-Control': 'no-store'})
     html = snapshot.decode('utf-8')
     title = card.get('title')
     title = (title.strip()[:160] if isinstance(title, str) else '') or 'Visualization'

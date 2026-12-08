@@ -5073,6 +5073,7 @@
 	"Visualization could not start.": "Visualization could not start.",
 	"Visualization incomplete.": "Visualization incomplete.",
 	"Visualization unavailable.": "Visualization unavailable.",
+	"The saved visualization is unavailable. Generate it again.": "The saved visualization is unavailable. Generate it again.",
 	"Visualization stopped after navigation.": "Visualization stopped after navigation.",
 	"vLLM": "",
 	"vocabulary for a college entrance exam": "",

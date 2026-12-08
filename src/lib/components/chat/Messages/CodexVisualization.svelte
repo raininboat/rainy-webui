@@ -20,7 +20,7 @@
 	let mounted = false;
 	let request: AbortController | undefined;
 	let args: VisualizationArguments | null = null;
-	let failed = false;
+	let failure: 'unavailable' | 'snapshot' | null = null;
 
 	$: coordinates = [chatId, messageId, artifactId].map(encodeURIComponent).join('/');
 	$: if (mounted) void load(allowEmbeds && available && chatId && messageId ? coordinates : '');
@@ -28,7 +28,7 @@
 	async function load(path: string) {
 		request?.abort();
 		args = null;
-		failed = false;
+		failure = null;
 		if (!path) return;
 		const controller = new AbortController();
 		request = controller;
@@ -37,13 +37,17 @@
 				headers: { Accept: 'application/json', Authorization: `Bearer ${localStorage.token}` },
 				signal: controller.signal
 			});
-			if (!response.ok) throw new Error('Visualization unavailable.');
+			if (!response.ok) {
+				if (!controller.signal.aborted)
+					failure = response.status === 410 ? 'snapshot' : 'unavailable';
+				return;
+			}
 			const payload = await response.json();
 			const parsed = parseVisualizationArguments(payload);
 			if (!parsed) throw new Error('Visualization arguments are incomplete or invalid.');
 			if (!controller.signal.aborted) args = parsed;
 		} catch {
-			if (!controller.signal.aborted) failed = true;
+			if (!controller.signal.aborted) failure = 'unavailable';
 		}
 	}
 
@@ -63,16 +67,20 @@
 		<div class="mb-0.5 text-xs font-medium">{title || $i18n.t('Visualization')}</div>
 		{#if allowEmbeds}
 			<p role="status" class="text-xs text-base-500">
-				{!available || failed
-					? $i18n.t('Visualization unavailable.')
-					: $i18n.t('Preparing visualization…')}
+				{#if failure === 'snapshot'}
+					{$i18n.t('The saved visualization is unavailable. Generate it again.')}
+				{:else if !available || failure}
+					{$i18n.t('Visualization unavailable.')}
+				{:else}
+					{$i18n.t('Preparing visualization…')}
+				{/if}
 			</p>
 		{/if}
 	{/if}
 
 	{#if allowEmbeds && available}
 		<div class="mt-1 flex flex-wrap gap-3 text-xs">
-			{#if failed}
+			{#if failure}
 				<button type="button" class="underline" on:click={() => load(coordinates)}
 					>{$i18n.t('Retry')}</button
 				>

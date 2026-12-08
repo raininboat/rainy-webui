@@ -34,25 +34,63 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(len(list(self.snapshot_dir.iterdir())), 1)
         self.assertEqual(store.read_visualization('chat-b', 'reply', third), b'three')
 
-    def test_budget_rejects_new_records_and_recovers_after_deletion(self):
+    def test_full_slot_budget_replaces_oldest_snapshots(self):
+        first, second, third, fourth = (str(index) * 32 for index in range(1, 5))
+        with patch.object(store, 'MAX_SNAPSHOTS', 2):
+            self.assertTrue(store.save_visualization('chat-a', 'reply', first, b'one'))
+            older = time.time() - 60
+            os.utime(self.snapshot_dir / store._snapshot_name('chat-a', 'reply', first), (older, older))
+            self.assertTrue(store.save_visualization('chat-b', 'reply', second, b'two'))
+            os.utime(self.snapshot_dir / store._snapshot_name('chat-b', 'reply', second), (older + 1, older + 1))
+            self.assertTrue(store.snapshot_space_available())
+            self.assertEqual(store.read_visualization('chat-a', 'reply', first), b'one')
+
+            self.assertTrue(store.save_visualization('chat-c', 'reply', third, b'three'))
+            self.assertIsNone(store.read_visualization('chat-a', 'reply', first))
+            self.assertEqual(store.read_visualization('chat-b', 'reply', second), b'two')
+
+            self.assertTrue(store.save_visualization('chat-d', 'reply', fourth, b'four'))
+            self.assertIsNone(store.read_visualization('chat-b', 'reply', second))
+            self.assertEqual(store.read_visualization('chat-c', 'reply', third), b'three')
+            self.assertEqual(store.read_visualization('chat-d', 'reply', fourth), b'four')
+            self.assertEqual(len(list(self.snapshot_dir.iterdir())), 2)
+
+    def test_byte_budget_replaces_only_enough_old_snapshots_to_fit(self):
+        block = os.statvfs(self.snapshot_dir.parent).f_frsize
+        first, second, third = ('1' * 32, '2' * 32, '3' * 32)
+        larger = b'x' * block
+        with patch.object(store, 'MAX_STORE_BYTES', 3 * block):
+            self.assertTrue(store.save_visualization('chat', 'reply', first, b'one'))
+            older = time.time() - 60
+            os.utime(self.snapshot_dir / store._snapshot_name('chat', 'reply', first), (older, older))
+            self.assertTrue(store.save_visualization('chat', 'reply', second, b'two'))
+            self.assertTrue(store.save_visualization('chat', 'reply', third, larger))
+            self.assertIsNone(store.read_visualization('chat', 'reply', first))
+            self.assertEqual(store.read_visualization('chat', 'reply', second), b'two')
+            self.assertEqual(store.read_visualization('chat', 'reply', third), larger)
+
+    def test_invalid_or_failed_write_leaves_existing_snapshots(self):
         first, second = '1' * 32, '2' * 32
         with patch.object(store, 'MAX_SNAPSHOTS', 1):
             self.assertTrue(store.save_visualization('chat', 'reply', first, b'one'))
+            self.assertFalse(store.save_visualization('chat', 'reply', second, b' \n '))
+            with patch.object(store.os, 'fsync', side_effect=OSError('write failed')):
+                with self.assertRaisesRegex(OSError, 'write failed'):
+                    store.save_visualization('chat', 'reply', second, b'two')
+            self.assertEqual(store.read_visualization('chat', 'reply', first), b'one')
+            self.assertIsNone(store.read_visualization('chat', 'reply', second))
+            self.assertEqual(len(list(self.snapshot_dir.iterdir())), 1)
+
+    def test_byte_budget_and_reserved_space_reject_writes(self):
+        first, second = '1' * 32, '2' * 32
+        with patch.object(store, 'MAX_STORE_BYTES', 1):
+            self.assertFalse(store.save_visualization('chat', 'reply', first, b'one'))
+            self.assertEqual(list(self.snapshot_dir.iterdir()), [])
+        self.assertTrue(store.save_visualization('chat', 'reply', first, b'one'))
+        with patch.multiple(store, MAX_SNAPSHOTS=1, MIN_CHAT_FREE_BYTES=2**70):
             self.assertFalse(store.snapshot_space_available())
             self.assertFalse(store.save_visualization('chat', 'reply', second, b'two'))
             self.assertEqual(store.read_visualization('chat', 'reply', first), b'one')
-
-            store._remove_chat_snapshots(['chat'], None)
-            self.assertTrue(store.snapshot_space_available())
-            self.assertTrue(store.save_visualization('chat', 'reply', second, b'two'))
-
-    def test_byte_budget_and_reserved_space_reject_writes(self):
-        artifact = '1' * 32
-        with patch.object(store, 'MAX_STORE_BYTES', 1):
-            self.assertFalse(store.save_visualization('chat', 'reply', artifact, b'one'))
-        with patch.object(store, 'MIN_CHAT_FREE_BYTES', 2**70):
-            self.assertFalse(store.save_visualization('chat', 'reply', artifact, b'one'))
-        self.assertEqual(list(self.snapshot_dir.iterdir()), [])
 
     def test_reaper_checks_original_coordinates_and_current_age(self):
         artifact = '1' * 32
@@ -69,6 +107,13 @@ class SnapshotTests(unittest.TestCase):
         os.utime(path, (cutoff - 1, cutoff - 1))
         store.remove_orphan_snapshots([path.name], cutoff)
         self.assertFalse(path.exists())
+
+        pending = self.snapshot_dir / store.PENDING_SNAPSHOT
+        pending.write_bytes(b'unpublished')
+        os.utime(pending, (cutoff - 1, cutoff - 1))
+        self.assertEqual(store.snapshots_to_check(cutoff), {pending.name: None})
+        store.remove_orphan_snapshots([pending.name], cutoff)
+        self.assertFalse(pending.exists())
 
     def test_reaper_preserves_live_staging_directories(self):
         root = self.snapshot_dir

@@ -18,6 +18,7 @@ log = logging.getLogger(__name__)
 
 ARTIFACT_ID = re.compile(r'[0-9a-f]{32}', re.ASCII)
 SNAPSHOT_NAME = re.compile(r'[0-9a-f]{64}\.[0-9a-f]{64}\.[0-9a-f]{32}', re.ASCII)
+PENDING_SNAPSHOT = '.pending'
 MAX_HEADER_BYTES = 4096
 MAX_SNAPSHOTS = 512
 MAX_STORE_BYTES = 64 * 1024**2
@@ -89,29 +90,54 @@ def _header(chat_id, message_id):
     return json.dumps([chat_id, message_id]).encode('ascii') + b'\n'
 
 
-def _has_room(fd, size):
+def _rounded_bytes(size, block):
+    return ((size + block - 1) // block) * block
+
+
+def _keeps_chat_reserve(free, needed):
+    return free.f_bavail * free.f_frsize >= MIN_CHAT_FREE_BYTES + needed and free.f_favail != 0
+
+
+def _snapshots_to_replace(fd, name, size):
     free = os.fstatvfs(fd)
     block = free.f_frsize
-    needed = ((size + block - 1) // block) * block
-    if free.f_bavail * block < MIN_CHAT_FREE_BYTES + needed or free.f_favail == 0:
-        return False
-    used = 0
+    needed = _rounded_bytes(size, block)
+    if needed > MAX_STORE_BYTES or not _keeps_chat_reserve(free, needed):
+        return None
+    used = needed
+    count = 1
+    snapshots = []
     with os.scandir(fd) as entries:
-        for count, entry in enumerate(entries, 1):
+        for entry in entries:
+            if entry.name == name:
+                return None
             info = entry.stat(follow_symlinks=False)
-            used += max(info.st_blocks * 512, ((info.st_size + block - 1) // block) * block)
-            if count >= MAX_SNAPSHOTS or used + needed > MAX_STORE_BYTES:
-                return False
-    return used + needed <= MAX_STORE_BYTES
+            allocated = max(info.st_blocks * 512, _rounded_bytes(info.st_size, block))
+            used += allocated
+            count += 1
+            if SNAPSHOT_NAME.fullmatch(entry.name) and stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                snapshots.append((info.st_mtime_ns, entry.name, allocated))
+
+    if count <= MAX_SNAPSHOTS and used <= MAX_STORE_BYTES:
+        return []
+    replaced = []
+    for _, label, allocated in sorted(snapshots):
+        replaced.append(label)
+        count -= 1
+        used -= allocated
+        if count <= MAX_SNAPSHOTS and used <= MAX_STORE_BYTES:
+            return replaced
+    return None
 
 
 def snapshot_space_available():
     try:
-        with _store_directory() as fd:
-            return _has_room(fd, 1)
-    except FileNotFoundError:
-        free = os.statvfs(_store_path().parent)
-        return free.f_bavail * free.f_frsize > MIN_CHAT_FREE_BYTES and free.f_favail != 0
+        try:
+            with _store_directory() as fd:
+                free = os.fstatvfs(fd)
+        except FileNotFoundError:
+            free = os.statvfs(_store_path().parent)
+        return _keeps_chat_reserve(free, free.f_frsize)
     except OSError:
         return False
 
@@ -122,19 +148,31 @@ def save_visualization(chat_id, message_id, artifact_id, data):
     header = _header(chat_id, message_id)
     if len(header) > MAX_HEADER_BYTES or not 0 < len(data) <= MAX_HTML_BYTES or not ARTIFACT_ID.fullmatch(artifact_id):
         return False
+    if not data.decode('utf-8').strip():
+        return False
     name = _snapshot_name(chat_id, message_id, artifact_id)
     with _store_directory(create=True, lock=True) as fd:
-        if not _has_room(fd, len(header) + len(data)):
+        # A previous process may have stopped before publishing its prepared snapshot.
+        with suppress(FileNotFoundError):
+            os.unlink(PENDING_SNAPSHOT, dir_fd=fd)
+        replaced = _snapshots_to_replace(fd, name, len(header) + len(data))
+        if replaced is None:
             return False
-        file_fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=fd)
+        file_fd = os.open(
+            PENDING_SNAPSHOT, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=fd
+        )
         try:
             with os.fdopen(file_fd, 'wb') as stream:
                 stream.write(header)
                 stream.write(data)
-        except OSError:
-            with suppress(OSError):
-                os.unlink(name, dir_fd=fd)
-            raise
+                stream.flush()
+                os.fsync(stream.fileno())
+            for label in replaced:
+                os.unlink(label, dir_fd=fd)
+            os.rename(PENDING_SNAPSHOT, name, src_dir_fd=fd, dst_dir_fd=fd)
+        finally:
+            with suppress(FileNotFoundError):
+                os.unlink(PENDING_SNAPSHOT, dir_fd=fd)
     return True
 
 
@@ -205,11 +243,12 @@ def snapshots_to_check(older_than):
         with _store_directory() as fd, os.scandir(fd) as entries:
             candidates = {}
             for entry in entries:
-                if SNAPSHOT_NAME.fullmatch(entry.name):
+                pending = entry.name == PENDING_SNAPSHOT
+                if pending or SNAPSHOT_NAME.fullmatch(entry.name):
                     with suppress(OSError):
                         info = entry.stat(follow_symlinks=False)
                         if info.st_mtime < older_than and stat.S_ISREG(info.st_mode):
-                            candidates[entry.name] = _snapshot_origin(fd, entry.name)
+                            candidates[entry.name] = None if pending else _snapshot_origin(fd, entry.name)
             return candidates
     except FileNotFoundError:
         return {}

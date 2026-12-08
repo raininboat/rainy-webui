@@ -5057,6 +5057,7 @@
 	"Visualization could not start.": "无法加载可视化。",
 	"Visualization incomplete.": "",
 	"Visualization unavailable.": "无法查看此可视化。",
+	"The saved visualization is unavailable. Generate it again.": "此图稿的快照已不可用，可在原对话重新生成。",
 	"Visualization stopped after navigation.": "可视化因尝试打开其他页面而停止。",
 	"vLLM": "",
 	"vocabulary for a college entrance exam": "高考词汇",
