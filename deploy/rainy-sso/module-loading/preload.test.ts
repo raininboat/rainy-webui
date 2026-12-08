@@ -29,6 +29,11 @@ function fixture({ statuses = [], online = true }: { statuses?: number[]; online
 	const window = {} as {
 		rainyImport: (run: () => Promise<unknown>, files: string[], base: string) => Promise<unknown>;
 		rainyWarmCode: (run: () => Promise<unknown>) => Promise<unknown>;
+		rainyStart: (
+			hints: string[],
+			entries: string[],
+			start: (modules: unknown[]) => void
+		) => Promise<void>;
 	};
 	const location = new URL('https://chat.test/');
 	const fetch = vi.fn(async (_url: string) => ({
@@ -101,6 +106,18 @@ describe('Rainy release module loader', () => {
 		await vi.runAllTimersAsync();
 		await expect(result).resolves.toEqual({ render: true });
 		expect(importModule.mock.calls).toEqual([[base + chunk.slice(2)]]);
+	});
+
+	it('recovers a failed startup JS hint through the entry import', async () => {
+		const { window, links, importModule } = fixture({ statuses: [503] });
+		const url = base + chunk.slice(2);
+		const start = vi.fn();
+		const result = window.rainyStart([url], [url], start);
+		await vi.runAllTimersAsync();
+		await result;
+		expect(links).toHaveLength(1);
+		expect(importModule.mock.calls).toEqual([[url]]);
+		expect(start).toHaveBeenCalledWith([{}]);
 	});
 
 	it('shares one native retry and returns the original thunk result', async () => {

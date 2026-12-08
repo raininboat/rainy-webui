@@ -52,7 +52,8 @@
     if (!panel) {
       panel = document.createElement("aside");
       panel.id = "rainy-" + scope + "-status";
-      panel.style.cssText = "position:fixed;z-index:10000;left:1rem;right:1rem;bottom:1rem;" +
+      const vertical = scope === "route" ? "top:1rem;" : "bottom:1rem;";
+      panel.style.cssText = "position:fixed;z-index:10000;left:1rem;right:1rem;pointer-events:none;" + vertical +
         "margin:auto;max-width:42rem;padding:1rem;background:#18181b;color:#fff;" +
         "border:1px solid #71717a;border-radius:.5rem;overflow-wrap:anywhere";
       document.body.appendChild(panel);
@@ -390,9 +391,17 @@
     starting = true;
     try {
       const assets = hints.map(url => asset(url)).filter(Boolean);
-      if (assets.some(url => url.href === authModule.href)) await checkSession();
-      await Promise.all(assets.map(url => preload(url, true)));
-      const modules = await Promise.all(entries.map(value => importAsset(asset(value), undefined, [])));
+      // Hand failed JS hints over to the entry import. Browsers can reuse a
+      // failed modulepreload even after its link has been removed.
+      const modules = await Promise.all(entries.map(async value => {
+        const url = asset(value);
+        try {
+          return await importAsset(url, undefined, assets);
+        } catch (error) {
+          if (error instanceof AssetError) throw error;
+          throw new AssetError(url, "execution", { cause: error });
+        }
+      }));
       await start(modules);
     } catch (error) {
       console.warn(error);
