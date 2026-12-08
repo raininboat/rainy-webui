@@ -15,7 +15,6 @@
 	export let mode: 'wide' | undefined = undefined;
 	export let available = true;
 	export let allowEmbeds = true;
-	export let standalone = false;
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	let mounted = false;
@@ -55,7 +54,7 @@
 </script>
 
 <div
-	class="my-1 min-w-0 {standalone || mode === 'wide' ? 'w-full' : 'max-w-2xl'}"
+	class="my-1 min-w-0 {mode === 'wide' ? 'w-full' : 'max-w-2xl'}"
 	data-codex-visualization={artifactId}
 >
 	{#if args}
@@ -78,14 +77,12 @@
 					>{$i18n.t('Retry')}</button
 				>
 			{/if}
-			{#if !standalone}
-				<a
-					href={`${base}/visualization/${coordinates}`}
-					target="_blank"
-					rel="noopener noreferrer"
-					class="underline">{$i18n.t('Open in new tab')}</a
-				>
-			{/if}
+			<a
+				href={`${base}/c/${encodeURIComponent(chatId)}?message=${encodeURIComponent(messageId)}`}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="underline">{$i18n.t('Open in new tab')}</a
+			>
 		</div>
 	{/if}
 </div>

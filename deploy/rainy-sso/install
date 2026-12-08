@@ -29,6 +29,7 @@ fi
 install -m 0755 "$bundle"/{webui-control,webui-launch,webui-account.py} "$program/"
 install -m 0644 "$bundle/legacy-guard.conf" "$program/"
 install -m 0644 "$bundle"/rainy-sso-webui.{socket,service} /etc/systemd/system/
+install -m 0644 "$bundle"/run-rainy-visualize.mount /etc/systemd/system/
 install -m 0644 "$bundle/rainy-sso-webui.conf" /etc/tmpfiles.d/
 systemd-tmpfiles --create /etc/tmpfiles.d/rainy-sso-webui.conf
 systemctl daemon-reload

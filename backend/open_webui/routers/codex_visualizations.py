@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from open_webui.models.chats import Chats
 from open_webui.tools.visualizations import render_visualization, visualization_libraries
-from open_webui.utils.agents.codex_visualizations import ARTIFACT_ID, read_visualization
+from open_webui.utils.agents.codex_visualization_store import ARTIFACT_ID, read_visualization
 from open_webui.utils.auth import get_verified_user
 
 router = APIRouter()

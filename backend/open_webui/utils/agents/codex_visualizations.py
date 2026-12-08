@@ -1,19 +1,32 @@
 """Capture Visualize output from a co-located Codex turn."""
 
-import hashlib
+import asyncio
+import fcntl
 import itertools
 import json
 import logging
 import os
 import re
+import shutil
 import stat
 import tempfile
+import time
 from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from open_webui.tools.visualizations import MAX_HTML_BYTES
+from open_webui.utils.agents.codex_visualization_store import (
+    DIRECTORY_FLAGS,
+    ORPHAN_GRACE_SECONDS,
+    SAFE_DIRECTORY_OPERATIONS,
+    open_private_directory,
+    read_regular_file,
+    reclaim_orphan_visualizations,
+    save_visualization,
+    snapshot_space_available,
+)
 from open_webui.utils.rainy_chat_attachments import LOCAL_ENDPOINTS, MACHINE_ID
 
 log = logging.getLogger(__name__)
@@ -22,84 +35,65 @@ MAX_BYTES = MAX_HTML_BYTES
 MAX_STAGE_ENTRIES = 64
 MAX_CAPTURES = 8
 MAX_CARDS = 16
+STAGING_ROOT = Path('/run/rainy/visualize')
+MAX_STAGING_BYTES = 32 * 1024**2
+MAX_STAGING_INODES = 2048
+STAGING_FLAGS = os.ST_NOSUID | getattr(os, 'ST_NODEV', 0) | getattr(os, 'ST_NOEXEC', 0)
+TURN_DIRECTORY = re.compile(r'turn-[a-z0-9_]{1,24}', re.ASCII)
 HTML_NAME = re.compile(r'[a-z0-9][a-z0-9-]{0,127}\.html', re.ASCII)
-ARTIFACT_ID = re.compile(r'[0-9a-f]{32}', re.ASCII)
 REF_START = '\ue200visualize\ue202'
 REFERENCE = re.compile(r' {0,3}' + REF_START + r'([^\r\n\ue201]{0,4096})\ue201[ \t]*\r?')
 QUOTE_PREFIX = re.compile(r'^[ \t]*(?:>[ \t]*)*')
 FENCE = re.compile(r'([-+*][ \t]+|[0-9]{1,9}[.)][ \t]+)?(`{3,}|~{3,})([^\r\n]*)\r?$')
-SAFE_DIRECTORY_OPERATIONS = hasattr(os, 'O_DIRECTORY') and hasattr(os, 'O_NOFOLLOW') and os.scandir in os.supports_fd
-DIRECTORY_FLAGS = os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0)
-READ_FLAGS = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
 
 
-def _data_path(name):
-    from open_webui.env import DATA_DIR
-
-    return Path(DATA_DIR) / name
-
-
-def _open_private_directory(path, *, create=False):
-    if create:
-        path.mkdir(mode=0o700, exist_ok=True)
-    fd = os.open(path, DIRECTORY_FLAGS)
-    info = os.fstat(fd)
-    if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
-        os.close(fd)
-        raise PermissionError('The visualization directory is not private')
-    return fd
+def _bounded_staging_volume(fd, root):
+    filesystem = os.fstatvfs(fd)
+    return (
+        os.fstat(fd).st_dev != root.parent.stat().st_dev
+        and 0 < filesystem.f_blocks * filesystem.f_frsize <= MAX_STAGING_BYTES
+        and 0 < filesystem.f_files <= MAX_STAGING_INODES
+        and filesystem.f_flag & STAGING_FLAGS == STAGING_FLAGS
+    )
 
 
-def _read_file(directory_fd, name):
-    with os.fdopen(os.open(name, READ_FLAGS, dir_fd=directory_fd), 'rb') as stream:
-        opened = os.fstat(stream.fileno())
-        if not stat.S_ISREG(opened.st_mode) or opened.st_nlink != 1 or not 0 < opened.st_size <= MAX_BYTES:
-            return None
-        data = stream.read(MAX_BYTES + 1)
-        finished = os.fstat(stream.fileno())
-        if (
-            len(data) != opened.st_size
-            or finished.st_nlink != 1
-            or opened.st_mtime_ns != finished.st_mtime_ns
-            or opened.st_ctime_ns != finished.st_ctime_ns
-        ):
-            return None
-        data.decode('utf-8')
-        return data
-
-
-def _storage_name(chat_id, message_id, artifact_id):
-    return hashlib.sha256(json.dumps([chat_id, message_id, artifact_id]).encode()).hexdigest()
-
-
-def _save_visualization(chat_id, message_id, artifact_id, data):
-    directory_fd = _open_private_directory(_data_path('codex-visualizations'), create=True)
-    name = _storage_name(chat_id, message_id, artifact_id)
+def reclaim_stale_stages():
     try:
-        file_fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=directory_fd)
-        try:
-            with os.fdopen(file_fd, 'wb') as stream:
-                stream.write(data)
-        except OSError:
-            with suppress(OSError):
-                os.unlink(name, dir_fd=directory_fd)
-            raise
+        directory_fd = open_private_directory(STAGING_ROOT)
+    except FileNotFoundError:
+        return
+    try:
+        if not _bounded_staging_volume(directory_fd, STAGING_ROOT):
+            return
+        cutoff = time.time() - ORPHAN_GRACE_SECONDS
+        with os.scandir(directory_fd) as entries:
+            for entry in entries:
+                if not TURN_DIRECTORY.fullmatch(entry.name):
+                    continue
+                with suppress(OSError):
+                    info = entry.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode) and info.st_mtime < cutoff:
+                        fd = os.open(entry.name, DIRECTORY_FLAGS, dir_fd=directory_fd)
+                        try:
+                            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            shutil.rmtree(entry.name, dir_fd=directory_fd)
+                        finally:
+                            os.close(fd)
     finally:
         os.close(directory_fd)
 
 
-def read_visualization(chat_id, message_id, artifact_id):
-    """Read a stored snapshot at its original chat and message binding."""
-    if not SAFE_DIRECTORY_OPERATIONS or not isinstance(artifact_id, str) or not ARTIFACT_ID.fullmatch(artifact_id):
-        return None
-    try:
-        directory_fd = _open_private_directory(_data_path('codex-visualizations'))
+async def maintain_visualizations():
+    while True:
         try:
-            return _read_file(directory_fd, _storage_name(chat_id, message_id, artifact_id))
-        finally:
-            os.close(directory_fd)
-    except (OSError, UnicodeError):
-        return None
+            await asyncio.to_thread(reclaim_stale_stages)
+        except OSError:
+            log.warning('Could not reclaim Codex visualization staging', exc_info=True)
+        try:
+            await reclaim_orphan_visualizations()
+        except Exception:
+            log.warning('Could not reclaim Codex visualization snapshots', exc_info=True)
+        await asyncio.sleep(60)
 
 
 class VisualizationStage:
@@ -136,16 +130,32 @@ class VisualizationStage:
         ):
             return None
         temporary = None
+        fd = None
         try:
-            root = _data_path('codex-visualization-staging')
-            os.close(_open_private_directory(root, create=True))
-            temporary = tempfile.TemporaryDirectory(prefix='turn-', dir=root)
-            return cls(temporary, _open_private_directory(temporary.name))
+            if not snapshot_space_available():
+                return None
+            root_fd = open_private_directory(STAGING_ROOT)
+            try:
+                filesystem = os.fstatvfs(root_fd)
+                if (
+                    not _bounded_staging_volume(root_fd, STAGING_ROOT)
+                    or filesystem.f_bavail * filesystem.f_frsize < MAX_BYTES
+                    or filesystem.f_favail < 2
+                ):
+                    return None
+                temporary = tempfile.TemporaryDirectory(prefix='turn-', dir=STAGING_ROOT)
+            finally:
+                os.close(root_fd)
+            fd = open_private_directory(temporary.name)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return cls(temporary, fd)
         except OSError:
+            if fd is not None:
+                os.close(fd)
             if temporary is not None:
                 with suppress(OSError):
                     temporary.cleanup()
-            log.warning('Could not allocate Codex visualization staging', exc_info=True)
+            log.debug('Could not allocate bounded Codex visualization staging', exc_info=True)
             return None
 
     @property
@@ -189,16 +199,20 @@ class VisualizationStage:
         name = reference.rsplit('/', 1)[-1]
         if self.captures >= MAX_CAPTURES or name not in registered_files or reference != str(self.path / name):
             return False
-        data = _read_file(self.fd, name)
+        data = read_regular_file(self.fd, name, MAX_BYTES)
         if data is None:
             return False
-        _save_visualization(chat_id, message_id, artifact_id, data)
+        data.decode('utf-8')
+        if not save_visualization(chat_id, message_id, artifact_id, data):
+            return False
         self.captures += 1
         return True
 
     def close(self):
-        os.close(self.fd)
-        self.temporary.cleanup()
+        try:
+            self.temporary.cleanup()
+        finally:
+            os.close(self.fd)
 
 
 class MarkdownFences:

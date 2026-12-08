@@ -8,6 +8,8 @@ Run `sudo /usr/local/lib/rainy-sso/webui-control switch` to transition the Chat 
 
 ## Codex Visualize
 
-The signed Chat wheel enables native Codex Visualize on the registered `rainy-workspace` loopback Open Terminal connection with shared filesystem access. Each turn registers files in its private staging directory. Chat stores the approved snapshot with the saved reply and serves it as authenticated JSON for the same chat and reply.
+The signed Chat wheel enables native Codex Visualize on the registered `rainy-workspace` loopback Open Terminal connection with shared filesystem access. Each turn registers files on the private 32 MiB staging mount. Chat serves the approved snapshot as authenticated JSON for the same saved reply.
+
+Snapshots share a 64 MiB budget across up to 512 files. Capture pauses when a new snapshot would leave less than 512 MiB free for Chat. Deleting a reply or chat removes its snapshots after the database commit. Chat periodically reclaims abandoned staging directories and snapshots without a saved card, after a five-minute grace period.
 
 The inline card and the authenticated preview page share Open WebUI's visualization renderer. Codex artifacts use a scripts-only opaque iframe, a parent frame restricted to local `data:` documents, and the bundled DOMPurify and Chart.js. Supported fragments use up to 256 KiB of HTML, SVG, CSS and classic inline JavaScript. The existing Chat wheel release controls deployment and rollback.
