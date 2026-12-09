@@ -1,6 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 import { resolveBuildInfo } from './scripts/build-info.js';
+import { kitModuleRecovery } from './deploy/rainy-sso/module-loading/kit-recovery';
 
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
@@ -13,6 +14,7 @@ export default defineConfig({
 	},
 	plugins: [
 		sveltekit(),
+		kitModuleRecovery(),
 		viteStaticCopy({
 			targets: [
 				{ src: 'node_modules/chart.js/dist/chart.umd.min.js', dest: 'visualizations' },

@@ -227,7 +227,9 @@ async def run(transport, output, prompt, images, options):
                     if stream is None and REF_START not in text:
                         continue
                     eligible = item.get('phase') in (None, 'final_answer')
-                    await send_visualization_text(text, capture_stage if eligible else None, stream.sent if stream else 0)
+                    await send_visualization_text(
+                        text, capture_stage if eligible else None, stream.sent if stream else 0
+                    )
                 elif item.get('type') not in {'userMessage', 'reasoning', 'plan'}:
                     await output.tool(
                         item.get('id', params.get('itemId')),

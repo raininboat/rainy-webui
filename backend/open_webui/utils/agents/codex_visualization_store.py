@@ -158,9 +158,7 @@ def save_visualization(chat_id, message_id, artifact_id, data):
         replaced = _snapshots_to_replace(fd, name, len(header) + len(data))
         if replaced is None:
             return False
-        file_fd = os.open(
-            PENDING_SNAPSHOT, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=fd
-        )
+        file_fd = os.open(PENDING_SNAPSHOT, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400, dir_fd=fd)
         try:
             with os.fdopen(file_fd, 'wb') as stream:
                 stream.write(header)
@@ -229,8 +227,10 @@ def _snapshot_origin(fd, name):
             return None
         chat_id, message_id = coordinates
         artifact_id = name.rsplit('.', 1)[1]
-        if isinstance(chat_id, str) and isinstance(message_id, str) and name == _snapshot_name(
-            chat_id, message_id, artifact_id
+        if (
+            isinstance(chat_id, str)
+            and isinstance(message_id, str)
+            and name == _snapshot_name(chat_id, message_id, artifact_id)
         ):
             return chat_id, message_id, artifact_id
     except (ValueError, TypeError, RecursionError):

@@ -95,7 +95,7 @@ class SnapshotTests(unittest.TestCase):
     def test_reaper_checks_original_coordinates_and_current_age(self):
         artifact = '1' * 32
         self.assertTrue(store.save_visualization('chat', 'reply', artifact, b'one'))
-        path, = self.snapshot_dir.iterdir()
+        (path,) = self.snapshot_dir.iterdir()
         cutoff = time.time() - store.ORPHAN_GRACE_SECONDS
         self.assertEqual(store.snapshots_to_check(cutoff), {})
 

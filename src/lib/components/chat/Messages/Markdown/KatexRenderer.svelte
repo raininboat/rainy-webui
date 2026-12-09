@@ -2,22 +2,28 @@
 	import type { renderToString as katexRenderToString } from 'katex';
 
 	// Module-level singleton: load katex once, share across all KatexRenderer instances
-	let katexRenderer: Promise<typeof katexRenderToString> | null = null;
-	function getKatexRenderer(): Promise<typeof katexRenderToString> {
-		if (!katexRenderer) {
-			katexRenderer = Promise.all([
-				import('katex'),
-				import('katex/contrib/mhchem'),
-				import('katex/dist/katex.min.css')
-			]).then(([katex]) => katex.renderToString);
-		}
-		return katexRenderer;
+	let katexRenderer: Promise<typeof katexRenderToString | null> | undefined;
+
+	function getKatexRenderer() {
+		return (katexRenderer ??= Promise.all([
+			import('katex').then(async (katex) => {
+				await import('katex/contrib/mhchem');
+				return katex.renderToString;
+			}),
+			import('katex/dist/katex.min.css')
+		])
+			.then(([render]) => render)
+			.catch((error) => {
+				console.warn('Unable to load KaTeX', error);
+				return null;
+			}));
 	}
 </script>
 
 <script lang="ts">
 	import { onMount, getContext } from 'svelte';
 	import { copyToClipboard } from '$lib/utils';
+	import { notifyModuleFailure } from '$lib/utils/moduleLoading';
 	import { toast } from 'svelte-sonner';
 
 	const i18n = getContext('i18n');
@@ -27,8 +33,19 @@
 
 	let renderToString: typeof katexRenderToString | null = null;
 
-	onMount(async () => {
-		renderToString = await getKatexRenderer();
+	onMount(() => {
+		let mounted = true;
+		void getKatexRenderer().then((renderer) => {
+			if (!mounted) return;
+			if (renderer) {
+				renderToString = renderer;
+			} else {
+				notifyModuleFailure('katex', $i18n.t('Math rendering failed to load. Refresh this page.'));
+			}
+		});
+		return () => {
+			mounted = false;
+		};
 	});
 
 	// Cache rendered HTML — only re-compute when content, displayMode, or renderToString changes,
@@ -47,17 +64,20 @@
 	}
 </script>
 
-{#if renderToString && renderedHTML}
-	<!-- svelte-ignore a11y-click-events-have-key-events -->
-	<!-- svelte-ignore a11y-no-static-element-interactions -->
-	<svelte:element
-		this={displayMode ? 'div' : 'span'}
-		class="cursor-pointer"
-		on:click={() => {
-			copyToClipboard(content);
-			toast.success($i18n.t('Copied to clipboard'));
-		}}
-	>
+<!-- svelte-ignore a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y-no-static-element-interactions -->
+<svelte:element
+	this={displayMode ? 'div' : 'span'}
+	class="cursor-pointer"
+	class:whitespace-pre-wrap={!renderToString}
+	on:click={() => {
+		copyToClipboard(content);
+		toast.success($i18n.t('Copied to clipboard'));
+	}}
+>
+	{#if renderToString && renderedHTML}
 		{@html renderedHTML}
-	</svelte:element>
-{/if}
+	{:else}
+		{content}
+	{/if}
+</svelte:element>

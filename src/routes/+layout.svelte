@@ -81,6 +81,10 @@
 	import { getUserSettings } from '$lib/apis/users';
 	import { getChannelById, getChannels } from '$lib/apis/channels';
 	import { shouldNotifyChannelMessage } from '$lib/utils/channelNotifications';
+	import { notifyModuleFailure, usesRainyModuleLoading } from '$lib/utils/moduleLoading';
+
+	const notifyUpdate = () =>
+		notifyModuleFailure('frontend-update', $i18n.t('A new chat version is available. Refresh this page.'));
 
 	const unregisterServiceWorkers = async () => {
 		if ('serviceWorker' in navigator) {
@@ -99,6 +103,10 @@
 	// handle frontend updates (https://svelte.dev/docs/kit/configuration#version)
 	beforeNavigate(async ({ willUnload, to }) => {
 		if (updated.current && !mfaManagement && !willUnload && to?.url) {
+			if (usesRainyModuleLoading()) {
+				notifyUpdate();
+				return;
+			}
 			await unregisterServiceWorkers();
 			location.href = to.url.href;
 		}
@@ -229,9 +237,13 @@
 					(($WEBUI_VERSION !== null && version !== $WEBUI_VERSION) ||
 						($WEBUI_DEPLOYMENT_ID !== null && deploymentId !== $WEBUI_DEPLOYMENT_ID))
 				) {
-					await unregisterServiceWorkers();
-					location.href = location.href;
-					return;
+					if (usesRainyModuleLoading()) {
+						notifyUpdate();
+					} else {
+						await unregisterServiceWorkers();
+						location.href = location.href;
+						return;
+					}
 				}
 			}
 
