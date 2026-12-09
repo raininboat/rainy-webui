@@ -1,4 +1,5 @@
 <script>
+	import { createChatGatewaySession } from '$lib/utils/chatGatewaySession';
 	import { setTheme } from '$lib/utils/theme';
 	import {
 		playNotificationSound,
@@ -143,6 +144,17 @@
 	let stopTether = () => {};
 	let tokenTimer = null;
 	let isAuthRedirectInProgress = false;
+	let gatewaySession;
+	let gatewaySessionExpired = false;
+
+	const pauseExpiredChat = () => {
+		gatewaySessionExpired = true;
+		$socket?.disconnect();
+		clearDisconnectToastTimer();
+		clearInterval(tokenTimer);
+		clearInterval(heartbeatInterval);
+		document.getElementById('splash-screen')?.remove();
+	};
 
 	let showRefresh = false;
 
@@ -196,6 +208,7 @@
 	};
 
 	const setupSocket = async (enableWebsocket) => {
+		if (gatewaySessionExpired) return;
 		const _socket = io(`${WEBUI_BASE_URL}` || undefined, {
 			reconnection: true,
 			reconnectionDelay: 1000,
@@ -209,6 +222,7 @@
 
 		_socket.on('connect_error', (err) => {
 			console.log('connect_error', err);
+			void gatewaySession?.socketError();
 			socketLost.set(true);
 		});
 
@@ -227,6 +241,7 @@
 			disconnectReason = null;
 
 			const res = await getVersion(localStorage.token);
+			if (gatewaySessionExpired) return;
 
 			const deploymentId = res?.deployment_id ?? null;
 			const version = res?.version ?? null;
@@ -797,7 +812,7 @@
 	};
 
 	const clearExpiredSession = async () => {
-		if (isAuthRedirectInProgress) {
+		if (isAuthRedirectInProgress || gatewaySessionExpired) {
 			return;
 		}
 
@@ -832,6 +847,7 @@
 	};
 
 	const checkTokenExpiry = async () => {
+		if (gatewaySessionExpired) return;
 		const exp = $user?.expires_at; // token expiry time in unix timestamp
 		const now = Math.floor(Date.now() / 1000); // current time in unix timestamp
 
@@ -926,8 +942,12 @@
 	onMount(async () => {
 		const originalFetch = window.fetch.bind(window);
 		stopTether = await initializeTether(originalFetch);
+		if (location.hostname === 'chat.raininboat.com') {
+			gatewaySession = createChatGatewaySession(originalFetch, pauseExpiredChat);
+		}
 		window.fetch = async (input, init) => {
-			const response = await originalFetch(input, init);
+			const response = await (gatewaySession?.fetch ?? originalFetch)(input, init);
+			if (gatewaySessionExpired) return response;
 
 			if (
 				response.status === 401 &&
@@ -1038,7 +1058,7 @@
 			// Check token expiry when the tab becomes active
 			checkTokenExpiry();
 
-			if ($socket && !$socket.connected) {
+			if (!gatewaySessionExpired && $socket && !$socket.connected) {
 				scheduleDisconnectToast();
 			}
 		};
@@ -1149,6 +1169,7 @@
 			await changeLanguage(lang);
 		}
 
+		if (gatewaySessionExpired) return;
 		if (backendConfig) {
 			// Save Backend Status to Store
 			await config.set(backendConfig);
@@ -1314,7 +1335,18 @@
 	</div>
 {/if}
 
-{#if loaded}
+{#if gatewaySessionExpired}
+	<div role="alert" class="flex h-dvh flex-col items-center justify-center gap-4">
+		<p>{$i18n.t('Session expired. Please sign in again.') || '会话已过期，请重新登录。'}</p>
+		<a
+			class="underline"
+			href={location.pathname.startsWith('/c/') ? location.pathname : '/'}
+			data-sveltekit-reload
+		>
+			{$i18n.t('Sign in again') || '重新登录'}
+		</a>
+	</div>
+{:else if loaded}
 	<div class="flex h-dvh w-full overflow-hidden">
 		<div class="min-w-0 flex-1">
 			{#if mfaManagement}
