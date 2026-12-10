@@ -119,6 +119,12 @@ async def run(transport, output, prompt, images, options):
         instructions = [options.get('instructions'), stage.instructions if stage else None]
         if any(instructions):
             params['developerInstructions'] = '\n\n'.join(value for value in instructions if value)
+        if options.get('mcp_servers'):
+            # Dotted keys add to the servers in the user's own Codex config instead of replacing them.
+            params['config'] = {}
+            for server in options['mcp_servers']:
+                params['config'][f'mcp_servers.{server["name"]}.url'] = options['open_webui_url'] + server['path']
+                params['config'][f'mcp_servers.{server["name"]}.bearer_token_env_var'] = 'OPEN_WEBUI_TOKEN'
         if options.get('resume'):
             params['threadId'] = options['resume']
         if options.get('resume') and options.get('fork'):
@@ -199,19 +205,20 @@ async def run(transport, output, prompt, images, options):
                     continue
                 await client.send({'id': event['id'], 'result': result})
             elif method == 'item/agentMessage/delta':
+                item_id = params.get('itemId')
+                if stage is None or not item_id:
+                    await output.text(params.get('delta', ''))
+                    continue
                 if params.get('threadId') and params['threadId'] != thread_id:
                     continue
-                delta = params.get('delta', '')
-                item_id = params.get('itemId')
-                if item_id:
-                    delta = message_text.setdefault(item_id, AgentMessageText()).take_delta(delta)
+                delta = message_text.setdefault(item_id, AgentMessageText()).take_delta(params.get('delta', ''))
                 if delta:
                     await output.text(delta)
             elif method in {'item/reasoning/textDelta', 'item/reasoning/summaryTextDelta'}:
                 await output.text(params.get('delta', ''), reasoning=True)
             elif method in {'item/started', 'item/completed'}:
                 item = params.get('item') or {}
-                if item.get('type') == 'agentMessage':
+                if stage is not None and item.get('type') == 'agentMessage':
                     item_id, text = item.get('id'), item.get('text')
                     if (
                         method != 'item/completed'
@@ -230,7 +237,7 @@ async def run(transport, output, prompt, images, options):
                     await send_visualization_text(
                         text, capture_stage if eligible else None, stream.sent if stream else 0
                     )
-                elif item.get('type') not in {'userMessage', 'reasoning', 'plan'}:
+                elif item.get('type') not in {'agentMessage', 'userMessage', 'reasoning', 'plan'}:
                     await output.tool(
                         item.get('id', params.get('itemId')),
                         item.get('type', 'agent_tool'),
@@ -241,10 +248,11 @@ async def run(transport, output, prompt, images, options):
                     )
             elif method == 'turn/completed':
                 turn = params.get('turn') or {}
-                if params.get('threadId') != thread_id or turn.get('id') != turn_id:
+                # Subagent turns complete on this stream too.
+                if turn.get('id') != turn_id:
                     continue
                 if turn.get('status') == 'failed' or turn.get('error'):
-                    raise ValueError(str(turn.get('error') or 'Codex turn failed'))
+                    raise ValueError((turn.get('error') or {}).get('message') or 'Codex turn failed')
                 for stream in message_text.values():
                     if stream.pending:
                         await send_visualization_text(stream.pending)
@@ -261,7 +269,7 @@ async def run(transport, output, prompt, images, options):
                     if native in usage
                 }
             elif method == 'error' and not params.get('willRetry'):
-                raise ValueError(str(params.get('error') or params))
+                raise ValueError((params.get('error') or {}).get('message') or str(params))
     except asyncio.CancelledError:
         if thread_id and turn_id:
             with contextlib.suppress(Exception):
