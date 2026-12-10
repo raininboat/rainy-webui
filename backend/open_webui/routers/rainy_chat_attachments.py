@@ -29,7 +29,7 @@ from open_webui.utils.rainy_chat_attachments import (
 )
 
 INLINE_TYPES = {'application/pdf', 'image/gif', 'image/jpeg', 'image/png', 'image/webp', 'image/avif'}
-EXCHANGE_DIR = Path(os.getenv('RAINY_CHAT_ATTACHMENTS_EXCHANGE_DIR', Path.home() / 'workspace/research/oss-exchange'))
+EXCHANGE_DIR = Path(os.getenv('RAINY_CHAT_ATTACHMENTS_EXCHANGE_DIR', Path.home() / 'workspace/research/[暂存区]'))
 store = Store(Path(os.getenv('RAINY_CHAT_ATTACHMENTS_ROOT', ROOT)))
 
 router = APIRouter()
