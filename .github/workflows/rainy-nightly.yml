@@ -80,8 +80,30 @@ jobs:
           PYTHONPATH=backend python -B -m unittest discover -s test/rainy -v 2>&1 |
             tee "$RUNNER_TEMP/rainy-wheel/TESTS.txt"
       - name: Build wheel
+        if: github.ref_name == 'main'
         run: |
           python -m build --wheel --outdir "$RUNNER_TEMP/rainy-wheel"
+      - name: Build wheel and measure resources
+        if: github.ref_name == 'ci/dev'
+        run: |
+          sudo -n systemd-run --quiet --scope \
+            --unit="rainy-wheel-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --property=CPUAccounting=yes --property=MemoryAccounting=yes --property=OOMPolicy=continue \
+            /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups -- \
+            /usr/bin/env "HOME=$HOME" "PATH=$PATH" "CI=$CI" \
+              "APP_BUILD_CHANNEL=$APP_BUILD_CHANNEL" "APP_BUILD_HASH=$APP_BUILD_HASH" \
+              "ONNXRUNTIME_NODE_INSTALL_CUDA=$ONNXRUNTIME_NODE_INSTALL_CUDA" \
+              "CYPRESS_INSTALL_BINARY=$CYPRESS_INSTALL_BINARY" \
+              "$(command -v python)" .github/scripts/measure-wheel.py \
+              "$RUNNER_TEMP/rainy-build-profile" "$RUNNER_TEMP/rainy-wheel"
+      - name: Upload build resource measurements
+        if: always() && github.ref_name == 'ci/dev'
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: rainy-build-profile-${{ steps.candidate.outputs.sha }}
+          path: ${{ runner.temp }}/rainy-build-profile/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Verify and record the wheel
         run: |
           npm run test:frontend -- --run 2>&1 | tee -a "$RUNNER_TEMP/rainy-wheel/TESTS.txt"

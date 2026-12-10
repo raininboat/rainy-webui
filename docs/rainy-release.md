@@ -1,7 +1,7 @@
 # Rainy WebUI releases
 
-The upstream starting point is Open WebUI v0.13.5,
-`926f826eaef6179c092a936eede6c7363e425975`. Keep local features as separate
+The current upstream baseline is Open WebUI v0.14.0,
+`f8e9e6cef585b4bb83029d717ac4bef47ddb2a28`. Keep local features as separate
 commits on top of upstream so future versions can be merged in Git.
 
 ## Upstream synchronization

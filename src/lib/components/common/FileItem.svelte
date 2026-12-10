@@ -131,7 +131,7 @@
 	<button
 		class="flex w-full items-center {colorClassName} {small
 			? 'h-8 gap-1.5 rounded-xl px-2.5 text-[0.8125rem] leading-5'
-			: 'gap-1 rounded-2xl p-1.5'} text-left"
+			: 'gap-1 rounded-2xl p-1.5'} text-start"
 		type="button"
 		on:click={async () => {
 			if (item?.attachment_id) {
@@ -215,9 +215,11 @@
 								? $i18n.t('Note')
 								: type === 'chat'
 									? $i18n.t('Chat')
-									: type === 'file' || type === 'filesystem'
-										? $i18n.t('File')
-										: $i18n.t('Document')}
+									: type === 'folder'
+										? $i18n.t('Folder')
+										: type === 'file' || type === 'filesystem'
+											? $i18n.t('File')
+											: $i18n.t('Document')}
 						placement="top"
 					>
 						{#if type === 'collection'}
@@ -253,6 +255,10 @@
 						{$i18n.t('File')}
 					{:else if type === 'note'}
 						{$i18n.t('Note')}
+					{:else if type === 'chat'}
+						{$i18n.t('Chat')}
+					{:else if type === 'folder'}
+						{$i18n.t('Folder')}
 					{:else if type === 'doc'}
 						{$i18n.t('Document')}
 					{:else if type === 'collection'}
@@ -273,7 +279,7 @@
 			>
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
-						<div class="min-w-0 flex-1 truncate pr-1 font-normal">{displayName}</div>
+						<div class="min-w-0 flex-1 truncate pe-1 font-normal">{displayName}</div>
 						{#if size}
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{formatFileSize(size)}
@@ -282,6 +288,12 @@
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{#if type === 'collection'}
 									{$i18n.t('Knowledge')}
+								{:else if type === 'note'}
+									{$i18n.t('Note')}
+								{:else if type === 'chat'}
+									{$i18n.t('Chat')}
+								{:else if type === 'folder'}
+									{$i18n.t('Folder')}
 								{:else}
 									{type}
 								{/if}
@@ -303,7 +315,7 @@
 	{/if}
 
 	{#if dismissible}
-		<div class=" absolute -top-[3px] -right-[3px] flex">
+		<div class=" absolute -top-[3px] -end-[3px] flex">
 			<button
 				aria-label={$i18n.t('Remove File')}
 				class=" bg-base-0 text-base-1000 border border-base-50 rounded-full {($settings?.highContrastMode ??
