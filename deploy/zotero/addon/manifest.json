@@ -1,0 +1,13 @@
+{
+  "manifest_version": 2,
+  "name": "Rainy Zotero 文库同步",
+  "description": "允许同一台机器上的工作台在认证后同步 Zotero 个人文库。",
+  "version": "1.0.0",
+  "applications": {
+    "zotero": {
+      "id": "workspace-library-sync@raininboat.com",
+      "strict_min_version": "10.0",
+      "strict_max_version": "10.*"
+    }
+  }
+}

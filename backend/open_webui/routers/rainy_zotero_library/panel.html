@@ -1779,7 +1779,44 @@ html[data-in-chat] #zotero-panel{flex:1;min-width:0;min-height:0;width:100%;bord
     document.documentElement.dataset.inChat="";
     const close=btn("关闭","textbutton",chat.close);
     close.id="close-zotero";close.setAttribute("aria-label","关闭 Zotero 侧栏");
-    $("scope").parentElement.append(close);
+    const toolbar=$("scope").parentElement;
+    if (chat.canSync) {
+      const message=el("div","counter","");
+      message.setAttribute("role","status");
+      message.hidden=true;
+      toolbar.closest("header").after(message);
+      const sync=btn("立即同步","textbutton",async ()=>{
+        sync.disabled=true;
+        message.hidden=false;
+        message.textContent="正在请求 Zotero 同步…";
+        const labels={
+          syncing:"正在同步 VPS 的 Zotero 文库…",
+          indexing:"正在更新文章和段落索引…",
+          done:"文库同步和索引检查已完成。",
+          zotero_unavailable:"VPS 上的 Zotero 未就绪，请稍后重试。",
+          sync_addon_unavailable:"请先启用 VPS Zotero 的文库同步扩展。",
+          desktop_sync_failed:"Zotero 同步失败，请查看 VPS Zotero 的同步状态。",
+          desktop_text_pending:"Zotero 已同步，仍在处理新正文，请稍后重试。",
+          index_failed:"Zotero 已同步，索引更新失败。"
+        };
+        try {
+          let result=await chat.request({op:"sync"});
+          while (result.state==="syncing" || result.state==="indexing") {
+            message.textContent=labels[result.state];
+            await new Promise(resolve=>setTimeout(resolve,2000));
+            result=await chat.request({op:"sync-status"});
+          }
+          message.textContent=labels[result.state] || "同步任务已中断，可以重试。";
+          if (result.state==="done" && mode==="papers" && !state.record) updateList(false);
+        } catch (error) {
+          message.textContent=error.message;
+        } finally {
+          sync.disabled=false;
+        }
+      });
+      toolbar.append(sync);
+    }
+    toolbar.append(close);
     document.addEventListener("keydown",e=>{if(e.key==="Escape" && !e.defaultPrevented) chat.close();});
   } else enableSidebarResize();
   $("back-library").onclick=()=>$("workspace").classList.remove("show-draft");

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for Zotero index updates every hour outside VPS maintenance
+
+[Timer]
+OnCalendar=*-*-* 00..03,05..23:10:00 Asia/Singapore
+AccuracySec=1s
+Persistent=false
+Unit=rainy-zotero-index.service
+
+[Install]
+WantedBy=timers.target
