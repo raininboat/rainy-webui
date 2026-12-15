@@ -9,7 +9,8 @@ function response(status, payload) {
 
 function pendingText(libraryID) {
   return Zotero.DB.columnQueryAsync(
-    "SELECT itemID FROM fulltextItems JOIN items USING (itemID) WHERE libraryID = ? AND synced = ?",
+    "SELECT fulltextItems.itemID FROM fulltextItems JOIN items USING (itemID) "
+      + "WHERE items.libraryID = ? AND fulltextItems.synced = ?",
     [libraryID, Zotero.Fulltext.SYNC_STATE_TO_PROCESS]
   );
 }
