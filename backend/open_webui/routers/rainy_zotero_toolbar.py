@@ -19,6 +19,7 @@ from open_webui.utils.machines import find_machine_connection, get_machine_url
 from open_webui.routers.rainy_zotero_library.desktop_wake import wake_desktop
 from open_webui.routers.rainy_zotero_library.rainy_zotero_attachments import same_origin
 from open_webui.routers.rainy_zotero_library.site_assets import load_query_config
+from open_webui.routers.rainy_zotero_library.sync import sync_status
 
 
 router = APIRouter(prefix='/rainy-zotero/chats')
@@ -112,7 +113,7 @@ async def toolbar_available():
     return Response(status_code=204, headers=PRIVATE)
 
 
-async def library(known, user_id):
+async def library(known, user_id, can_sync):
     global catalog, version, template, format_id
     async with catalog_lock:
         result = await metadata.request({'op': 'library', 'known': version})
@@ -131,10 +132,10 @@ async def library(known, user_id):
                 SITE_SLOT, f'<script id="zotero-site" type="application/json">{site}</script>', 1
             )
             format_id = hashlib.sha256(template.encode()).hexdigest()
-        rev = hashlib.sha256(f'{user_id}:{version}:{format_id}'.encode()).hexdigest()
+        rev = hashlib.sha256(f'{user_id}:{version}:{format_id}:{can_sync}'.encode()).hexdigest()
         if known == rev:
             return {'revision': rev, 'unchanged': True}
-        return {'revision': rev, 'catalog': catalog, 'html': template}
+        return {'revision': rev, 'catalog': catalog, 'html': template, 'can_sync': can_sync}
 
 
 def cold_response(payload, accepts_gzip):
@@ -157,13 +158,17 @@ async def use_panel(operation: dict, request: Request, user=Depends(require_acce
             if known is not None and (not isinstance(known, str) or not re.fullmatch('[0-9a-f]{64}', known)):
                 raise HTTPException(400)
             wake_desktop()  # The catalog can be read while the desktop starts.
-            result = await library(known, user.id)
+            result = await library(known, user.id, user.role == 'admin')
             if 'catalog' in result:
                 gz = any(
                     re.fullmatch(r'gzip(?:\s*;\s*q=1(?:\.0*)?)?', enc.strip(), re.I)
                     for enc in request.headers.get('accept-encoding', '').split(',')
                 )
                 return await asyncio.to_thread(cold_response, result, gz)
+        elif op in ('sync', 'sync-status') and set(operation) == {'op'}:
+            if user.role != 'admin':
+                raise HTTPException(403)
+            result = sync_status(start=op == 'sync')
         elif op in ('list', 'tags'):
             expected = {'op', 'collection', 'query', 'page'} | (
                 {'recursive', 'tags', 'sort'} if op == 'list' else {'text'}

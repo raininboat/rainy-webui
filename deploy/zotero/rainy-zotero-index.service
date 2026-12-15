@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Zotero semantic search index
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=40min
+ExecStartPre=%h/.local/share/research-webui/venv/bin/python -IB -c 'import asyncio; from open_webui.routers.rainy_zotero_library.desktop_wake import ensure_running; raise SystemExit(not asyncio.run(ensure_running()))'
+ExecStart=%h/.local/share/zotero-cli/venv/bin/python -IB %h/.local/lib/rainy-zotero-index.py

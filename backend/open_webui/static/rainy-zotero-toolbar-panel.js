@@ -119,6 +119,10 @@ export async function openZotero(context, toolbarEndpoint, onClose) {
     }
     if (result.error) throw new Error(errors[result.error] || 'Zotero 服务暂时不可用，请稍后重试。');
     if (!current()) throw new Error('对话已切换。');
+    if (operation.op==='sync-status' && result.zotero?.state==='done' && library===cachedLibrary) {
+      library?.pages.clear();
+      library?.details.clear();
+    }
     if (cache && library===cachedLibrary && frameVersion===library.revision) {
       if (cache.size>=64) cache.delete(cache.keys().next().value);
       cache.set(cacheKey,result.zotero);
@@ -179,7 +183,7 @@ export async function openZotero(context, toolbarEndpoint, onClose) {
       if (!current()) return;
       if (!result.unchanged) {
         if (!result.catalog?.live || !result.html || !result.revision) throw new Error('未能读取完整文库。');
-        cachedLibrary={revision:result.revision,catalog:result.catalog,html:result.html,details:new Map(),pages:new Map()};
+        cachedLibrary={revision:result.revision,catalog:result.catalog,html:result.html,canSync:result.can_sync,details:new Map(),pages:new Map()};
       }
       if (!cachedLibrary || result.revision!==cachedLibrary.revision) throw new Error('文库已经更新，请重试。');
       if (ready && frameVersion===result.revision) {
@@ -188,6 +192,7 @@ export async function openZotero(context, toolbarEndpoint, onClose) {
         return;
       }
       ready=false;frameVersion=result.revision;frame.rainyZotero.catalog=cachedLibrary.catalog;
+      frame.rainyZotero.canSync=cachedLibrary.canSync;
       frame.srcdoc=cachedLibrary.html;
     } catch (error) {
       if (!panel.isConnected) return;
