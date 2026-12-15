@@ -20,11 +20,9 @@ journalctl --user -u rainy-zotero-index.service -n 25 --no-pager
 
 ## Open WebUI 的立即同步
 
-在签名发布带有新按钮的 Open WebUI 后，给 VPS 桌面的 Zotero 10 安装 `rainy-zotero-library-sync.xpi`。可以在该目录打包扩展，确保两个文件在 ZIP 根目录。
+使用本次交付包中已打好的 `rainy-zotero-library-sync.xpi`。在 VPS 桌面的 Zotero 10 打开「工具 → 插件」，从齿轮菜单选择「从文件安装插件」，粘贴 XPI 的绝对路径。交付包说明附有本次安装路径。按钮随带有该功能的 Open WebUI 签名版本上线。
 
-```sh
-(cd deploy/zotero/addon && python3 -m zipfile -c /tmp/rainy-zotero-library-sync.xpi manifest.json bootstrap.js)
-```
+需要重新制包时，由开发账号在 `open-webui-source` 仓库根目录运行 `python3 -m zipfile -c rainy-zotero-library-sync.xpi deploy/zotero/addon/manifest.json deploy/zotero/addon/bootstrap.js`，再将生成的 XPI 放入交付包。
 
 工作台与扩展共用 Zotero 数据目录下的私有 `.rainy-webui-sync-token` 文件。VPS 已配置该文件。新安装时可以用 `umask 077; set -C; openssl rand -hex 32 > "$HOME/Zotero/.rainy-webui-sync-token"` 创建。若使用自定义 Zotero 数据目录，WebUI 的 `RAINY_ZOTERO_STORAGE_DIR` 指向其 `storage` 子目录。凭据由服务在本机读取。
 
