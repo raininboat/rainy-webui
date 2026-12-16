@@ -13,6 +13,7 @@ from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
 from open_webui.models.config import Config
+from open_webui.plugins.handwriting.routes import register as register_handwriting
 from open_webui.utils.access_control import has_permission
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.machines import find_machine_connection, get_machine_url, machine_chat_uploads
@@ -213,3 +214,6 @@ def attachment_prompt(current, branch, owner, machine_id):
     if old_missing:
         hint += f'\nEarlier attachments now unavailable or expired: {old_missing}. Use only active references.'
     return hint
+
+
+register_handwriting(router, authorize_machine, require_upload_permission, EXCHANGE_DIR)

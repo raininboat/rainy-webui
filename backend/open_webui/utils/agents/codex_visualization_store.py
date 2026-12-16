@@ -205,6 +205,10 @@ def _remove_chat_snapshots(chat_ids, message_ids):
 async def remove_chat_visualizations(chat_ids, message_ids=None):
     if not chat_ids:
         return
+    # Both private stores share the existing post-commit chat deletion hook.
+    from open_webui.plugins.handwriting import after_delete
+
+    await after_delete()
     try:
         await asyncio.to_thread(_remove_chat_snapshots, chat_ids, message_ids)
     except FileNotFoundError:

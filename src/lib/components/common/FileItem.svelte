@@ -8,6 +8,7 @@
 	import type { AppLayoutContext } from '$lib/types';
 	import { embed, settings, showEmbeds, showFileNavPath, showTabs, user } from '$lib/stores';
 
+	import Drawing from '$lib/plugins/handwriting/Drawing.svelte';
 	import FileItemModal from './FileItemModal.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
 	import Spinner from './Spinner.svelte';
@@ -123,6 +124,9 @@
 	};
 </script>
 
+{#if item?.type === 'handwriting'}
+	<Drawing file={item} small={dismissible} annotate={!!chatId} onRemove={dismissible ? () => dispatch('dismiss') : undefined} />
+{:else}
 {#if item}
 	<FileItemModal bind:show={showModal} bind:item {edit} />
 {/if}
@@ -341,3 +345,4 @@
 		</div>
 	{/if}
 </div>
+{/if}
