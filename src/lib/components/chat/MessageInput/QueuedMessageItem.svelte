@@ -41,7 +41,7 @@
 		{#if files.length > 0}
 			<div class="flex items-center gap-1 shrink-0">
 				{#each files as file}
-					{#if file.type === 'image' || isRasterImageContentType(file?.content_type)}
+					{#if !file.attachment_id && (file.type === 'image' || isRasterImageContentType(file?.content_type))}
 						{@const fileUrl =
 							file.url?.startsWith('data') || file.url?.startsWith('http')
 								? file.url

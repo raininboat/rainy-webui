@@ -14,6 +14,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.routers.mcp import turns
 from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
+from open_webui.plugins.attachment_steering import steer_attachments
 from open_webui.plugins.handwriting import prepare_turn
 from open_webui.routers.rainy_chat_attachments import MACHINE_ID, attachment_prompt, is_staged_path
 from open_webui.utils.chat_id import is_saved_chat_id
@@ -71,13 +72,14 @@ async def steer_queued_messages(request, user, output, ended):
             continue
         reply_id = metadata['message_id']
         queued = await get_queued_messages(metadata['chat_id'], user.id, reply_id)
-        # Attachments are sent with the next turn.
-        if not queued or any(message.get('files') for message in queued):
-            continue
-        if ended.is_set() or not output.can_steer():
+        if not queued or ended.is_set() or not output.can_steer():
             continue
         try:
-            await output.steer('\n\n'.join(message.get('content', '') for message in queued))
+            if any(message.get('files') for message in queued):
+                if not await steer_attachments(request, user, output, ended, queued, MAX_IMAGE_BYTES):
+                    continue
+            else:
+                await output.steer('\n\n'.join(message.get('content', '') for message in queued))
         except Exception:
             # The messages stay queued and are answered after this turn.
             log.warning('The agent did not take a message during its turn', exc_info=True)
@@ -91,7 +93,7 @@ async def steer_queued_messages(request, user, output, ended):
             {'run_id': metadata.get('run_id'), 'response_started_at': time.time()},
         )
         if turn is None:
-            continue
+            return
         user_message, assistant_message = turn['user_message'], turn['assistant_message']
         await output.continue_in(user_message['id'], assistant_message['id'])
         await output.emitter(

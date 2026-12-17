@@ -2,6 +2,7 @@
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
+	import { canQueueFiles } from '$lib/plugins/attachmentSteering';
 	import { installHandwriting } from '$lib/plugins/handwriting';
 	import { setChatContext } from './context';
 	import {
@@ -4033,14 +4034,18 @@
 	};
 
 	// The backend queues messages sent to your own saved chat while a reply runs; the reply ends at its next
-	// step and they are answered next. Files on a machine stay in this browser's queue.
+	// step and they are answered next. Session-bound machine files stay in this browser's queue.
 	const usesBackendQueue = (messageFiles: any[] = []) =>
 		($settings?.enableMessageQueue ?? true) &&
 		!$temporaryChat &&
 		!!$chatId &&
 		!isTemporaryChatId($chatId) &&
 		(chat?.user_id ?? $user?.id) === $user?.id &&
-		!messageFiles.some((file) => file.type === 'filesystem');
+		canQueueFiles(
+			messageFiles,
+			history.currentId ? history.messages[history.currentId]?.model : undefined,
+			selectedModels
+		);
 
 	// Messages the backend queued under the reply shown, listed with the browser's queue.
 	$: backendQueue = (

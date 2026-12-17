@@ -15,6 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from open_webui.env import AIOHTTP_CLIENT_SESSION_SSL
 from open_webui.utils.headers import normalize_bearer_token
 from open_webui.utils.machines import get_machine_client, get_machine_url, machine_headers, machine_id_of
+from open_webui.plugins.attachment_steering import carry_pending_messages
 from open_webui.models.chat_messages import ChatMessages
 from open_webui.models.chats import ChatForm, Chats
 from open_webui.models.config import Config
@@ -219,16 +220,19 @@ async def insert_queued_turn(
                 'meta': assistant_meta,
                 'timestamp': now,
             }
+            if files := [file for message in queued for file in message.get('files') or []]:
+                user_message['files'] = files
             user_message['childrenIds'] = [assistant_message['id']]
             reply['childrenIds'] = [
                 *(child_id for child_id in reply.get('childrenIds', []) if child_id not in queued_ids),
                 user_message['id'],
             ]
+            pending = carry_pending_messages(messages, reply, assistant_message)
             chat.current_message_id = assistant_message['id']
             chat.updated_at = now
             await ChatMessages.delete_message_ids_by_chat_id(chat_id, queued_ids, db=session)
             await ChatMessages.upsert_message(reply_id, chat_id, user.id, reply, db=session)
-            for message in (user_message, assistant_message):
+            for message in (user_message, assistant_message, *pending):
                 await ChatMessages.upsert_message(message['id'], chat_id, user.id, message, db=session)
     return {
         'user_message': user_message,
