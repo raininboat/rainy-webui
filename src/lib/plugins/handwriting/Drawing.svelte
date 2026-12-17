@@ -15,7 +15,6 @@
 
 	let blob: Blob | undefined;
 	let src = '';
-	$: format = blob?.type.split(';')[0] === 'image/webp' ? 'webp' : 'png';
 	// The stock lightbox moves to document.body. Mark just our display URLs so
 	// the same stylesheet follows them there. Save and copy use the original.
 	$: preview = src + '#rainy-handwriting';
@@ -107,8 +106,9 @@
 			/>
 			{#if !small}
 				<div class="actions">
-					<a href={src} download={'手写提问.' + format}>保存 {format === 'webp' ? 'WebP' : 'PNG'}</a
-					>
+					{#if file.ink_id}
+						<a href={src} download="手写提问.webp">保存 WebP</a>
+					{/if}
 					{#if annotate && $composer}
 						<button type="button" disabled={working} on:click={copy}>复制并标注</button>
 						<button type="button" disabled={working} on:click={save}>存入收件箱</button>

@@ -25,7 +25,7 @@ MAX_BYTES = 256 * 1024**2
 MAX_IMAGE = 2 * 1024**2
 MAX_RASTER = 1_070_000
 INK_ID = re.compile('[0-9a-f]{64}')
-NAME = re.compile(r'([0-9a-f]{64})\.([0-9a-f]{64})\.(?:webp|png)(\.upload)?')
+NAME = re.compile(r'([0-9a-f]{64})\.([0-9a-f]{64})\.webp(\.upload)?')
 log = logging.getLogger(__name__)
 
 # Polymer R2. 160 tiles, 4 bits per pixel, five opacity levels per pen over white.
@@ -34,8 +34,7 @@ TILE = 100
 TILE_PIXELS = TILE * TILE
 COLS, TILE_COUNT = WIDTH // TILE, WIDTH * HEIGHT // TILE_PIXELS
 COLORS = bytes.fromhex('17313c bd3f32 1566c1')
-# Index zero is erased paper. WebP and legacy PNG have the same exact
-# white-paper colors so clients can recover opacity for annotation.
+# Index zero is erased paper. Preserve the exact colors for copying and annotation.
 WHITE = b'\xff\xff\xff'
 RASTER_PALETTE = WHITE + bytes(
     ((5 - level) * 255 + level * channel + 2) // 5
@@ -113,11 +112,6 @@ def render_webp(ink: str) -> bytes:
         output = BytesIO()
         image.save(output, format='WEBP', lossless=True, method=2)
         return output.getvalue()
-
-
-def image_format(data):
-    # Use only the verified server file, never the filename in a chat message.
-    return 'png' if data.startswith(b'\x89PNG\r\n\x1a\n') else 'webp'
 
 
 class OutOfSpace(Exception):
@@ -200,8 +194,7 @@ def read_drawing(user_id, ink_id, *, sent=False):
             if not sent:
                 fcntl.flock(fd, fcntl.LOCK_SH)
             name = f'{owner}.{ink_id}.webp'
-            # Last resort for the few previously sent PNGs. Only WebP is staged now.
-            for path in (name, name + '.upload', f'{owner}.{ink_id}.png'):
+            for path in (name, name + '.upload'):
                 try:
                     data = read_regular_file(fd, path, MAX_IMAGE)
                 except FileNotFoundError:
@@ -227,7 +220,7 @@ def drawing_images(user_id, files, budget):
         budget -= len(data)
         if budget < 0:
             raise ValueError('本次手写图过大，请分次发送。')
-        images.append(f'data:image/{image_format(data)};base64,' + base64.b64encode(data).decode())
+        images.append('data:image/webp;base64,' + base64.b64encode(data).decode())
     return images, budget
 
 

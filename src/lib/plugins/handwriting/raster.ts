@@ -151,7 +151,7 @@ export function encode(
 	);
 }
 
-// Lossless WebP and legacy PNG share the same white-paper palette. Recover the 15 pen levels on a copy,
+// Recover the 15 pen levels from lossless WebP on a copy,
 // keeping the original message immutable and the paper transparent to the eraser.
 export async function copyDrawing(blob: Blob) {
 	const img = new Image();

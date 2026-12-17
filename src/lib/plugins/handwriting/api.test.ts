@@ -7,7 +7,7 @@ const draft = {
 	type: 'handwriting',
 	itemId: 'local',
 	owner: 'me',
-	name: 'a.png',
+	name: 'a.webp',
 	draft: 'R2|0:abc'
 };
 const ink_id = 'a'.repeat(64);
@@ -52,7 +52,7 @@ describe('handwriting composer', () => {
 			.mockResolvedValueOnce(Response.json({ detail: 'full' }, { status: 507 }));
 		vi.stubGlobal('localStorage', { token: 'local' });
 		vi.stubGlobal('fetch', upload);
-		const files = [draft, { ...draft, name: 'b.png' }];
+		const files = [draft, { ...draft, name: 'b.webp' }];
 		const original = structuredClone(files);
 		await expect(prepareDrawings(files, 'other')).rejects.toThrow();
 		expect(upload).not.toHaveBeenCalled();
@@ -79,22 +79,18 @@ describe('handwriting originals', () => {
 		expect(fetcher.mock.calls[1][1].headers['Content-Encoding']).toBeUndefined();
 	});
 
-	it.each(['image/webp', 'image/png'])(
-		'opens %s originals and rejects unexpected types',
-		async (type) => {
-			vi.stubGlobal('localStorage', { token: 'local' });
-			vi.stubGlobal(
-				'fetch',
-				vi
-					.fn()
-					.mockResolvedValueOnce(new Response('data', { headers: { 'Content-Type': type } }))
-					.mockResolvedValueOnce(
-						new Response('data', { headers: { 'Content-Type': 'image/svg+xml' } })
-					)
-			);
-			const { signal } = new AbortController();
-			expect((await loadDrawing(ink_id, signal)).type).toBe(type);
-			await expect(loadDrawing(ink_id, signal)).rejects.toThrow();
+	it('accepts only WebP originals', async () => {
+		vi.stubGlobal('localStorage', { token: 'local' });
+		const fetcher = vi.fn();
+		vi.stubGlobal('fetch', fetcher);
+		const { signal } = new AbortController();
+		for (const type of ['image/webp', 'image/png', 'image/svg+xml']) {
+			fetcher.mockResolvedValueOnce(new Response('data', { headers: { 'Content-Type': type } }));
+			if (type === 'image/webp') {
+				expect((await loadDrawing(ink_id, signal)).type).toBe(type);
+			} else {
+				await expect(loadDrawing(ink_id, signal)).rejects.toThrow();
+			}
 		}
-	);
+	});
 });

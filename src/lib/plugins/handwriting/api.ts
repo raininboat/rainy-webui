@@ -26,8 +26,7 @@ export async function loadDrawing(inkId: string, signal: AbortSignal) {
 		signal
 	});
 	const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-	if (!response.ok || (mime !== 'image/png' && mime !== 'image/webp'))
-		throw Error('手写图不可用。');
+	if (!response.ok || mime !== 'image/webp') throw Error('手写图不可用。');
 	return await response.blob();
 }
 
@@ -55,8 +54,7 @@ export async function prepareDrawings(files: any[], owner: string) {
 			continue;
 		}
 		let id = file.ink_id,
-			size = file.size,
-			name = file.name;
+			size = file.size;
 		if (file.draft) {
 			if (file.owner !== owner) throw Error('当前账户无法使用这张手写草稿。');
 			const body = await uploadBody(file.draft);
@@ -74,11 +72,10 @@ export async function prepareDrawings(files: any[], owner: string) {
 				throw Error(typeof saved.detail === 'string' ? saved.detail : '手写图上传失败，请重试。');
 			id = saved.ink_id;
 			size = saved.size;
-			name = file.name.replace(/\.png$/i, '.webp');
 			warn ||= saved.used >= saved.limit * 0.8;
 		}
 		if (!id || !key.test(id)) throw Error('手写图上传失败，请重试。');
-		ready.push({ type: 'handwriting', ink_id: id, size, name, status: 'uploaded' });
+		ready.push({ type: 'handwriting', ink_id: id, size, name: file.name, status: 'uploaded' });
 	}
 	return { ready, warn };
 }

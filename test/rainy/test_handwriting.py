@@ -23,15 +23,6 @@ def tile(color=5):
 INK = 'R2|0:' + tile() + '|159:' + tile(15)
 
 
-def legacy_png():
-    stream = BytesIO()
-    with Image.new('P', (1600, 1000)) as image:
-        image.putpalette(store.RASTER_PALETTE)
-        image.putpixel((30, 40), 5)
-        image.save(stream, format='PNG', bits=8)
-    return stream.getvalue()
-
-
 class HandwritingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -54,32 +45,25 @@ class HandwritingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rgb.getpixel((1500, 900)), (21, 102, 193))
             self.assertEqual(rgb.getpixel((1599, 999)), (255, 255, 255))
 
-    def test_legacy_png_and_webp_share_quota_and_reference_cleanup(self):
-        new = store.save_drawing('owner', INK)
+    def test_only_webp_records_are_read_and_managed(self):
+        result = store.save_drawing('owner', INK)
         owner = store._owner('owner')
-        png = legacy_png()
-        old = hashlib.sha256(owner.encode() + png).hexdigest()
-        path = self.directory / f'{owner}.{old}.png'
-        path.write_bytes(png)
-        self.assertIsNone(store.read_drawing('other', old))
-        with patch.object(store, 'MAX_BYTES', new['used'] + path.stat().st_blocks * 512):
-            with self.assertRaises(store.OutOfSpace):
-                store.save_drawing('owner', 'R2|1:' + tile())
-        files = [{'type': 'handwriting', 'ink_id': i} for i in (old, new['ink_id'])]
-        images, remaining = store.drawing_images('owner', files, len(png) + new['size'])
-        self.assertEqual(remaining, 0)
-        self.assertEqual(images[0], 'data:image/png;base64,' + base64.b64encode(png).decode())
-        self.assertTrue(images[1].startswith('data:image/webp;base64,'))
-        store._remove_unreferenced(store._candidates(True, 0), {old})
-        self.assertEqual(list(self.directory.iterdir()), [path])
-        store._remove_unreferenced(store._candidates(True, 0), set())
-        self.assertEqual(list(self.directory.iterdir()), [])
+        old = b'\x89PNG\r\n\x1a\n'
+        old_id = hashlib.sha256(owner.encode() + old).hexdigest()
+        path = self.directory / f'{owner}.{old_id}.png'
+        path.write_bytes(old)
+        self.assertIsNone(store.read_drawing('owner', old_id, sent=True))
+        with self.assertRaises(ValueError):
+            store.drawing_images('owner', [{'type': 'handwriting', 'ink_id': old_id}], 10**6)
+        self.assertEqual(store.save_drawing('owner', INK), result)
+        self.assertEqual(set(store._candidates(False, time.time() + 60)), {result['ink_id']})
+        self.assertEqual(path.read_bytes(), old)
 
     def test_corrupt_staged_image_is_never_promoted(self):
         result = store.save_drawing('owner', INK)
         (path,) = self.directory.iterdir()
         path.chmod(0o600)
-        path.write_bytes(legacy_png())
+        path.write_bytes(b'corrupt')
         self.assertIsNone(store.read_drawing('owner', result['ink_id'], sent=True))
         self.assertTrue(path.exists())
 

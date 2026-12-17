@@ -16,7 +16,7 @@ def _save_copy(data, owner, machine_id, ink_id, exchange):
     # Reuse the normal authenticated inbox handoff without retaining a second chat attachment.
     with TemporaryDirectory(prefix='handwriting-') as directory:
         transfer = Store(Path(directory))
-        item = transfer.put(BytesIO(data), f'手写-{ink_id[:10]}.{handwriting.image_format(data)}', owner, machine_id)
+        item = transfer.put(BytesIO(data), f'手写-{ink_id[:10]}.webp', owner, machine_id)
         return transfer.save_to_inbox(item.id, owner, machine_id, exchange)
 
 
@@ -65,7 +65,7 @@ def register(router, authorize_machine, require_upload_permission, exchange):
             raise HTTPException(404, '找不到手写图。')
         return Response(
             data,
-            media_type=f'image/{handwriting.image_format(data)}',
+            media_type='image/webp',
             headers={
                 'Cache-Control': 'private, no-store',
                 'X-Content-Type-Options': 'nosniff',
