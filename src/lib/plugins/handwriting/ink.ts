@@ -4,7 +4,7 @@ type Point = [number, number];
 type View = { k: number; x: number; y: number };
 type Layer = CanvasRenderingContext2D;
 type Stroke = { pen: number; points: Point[]; eraser: number; clear?: boolean };
-type Active = Stroke & { raw?: boolean; id: number; rect: DOMRect; type: string };
+type Active = Stroke & { rawTime?: number; id: number; rect: DOMRect; type: string };
 type Gesture = { anchor: Point; rect: DOMRect; mouse?: number; k?: number; span?: number };
 export type InkState = {
 	penOnly: boolean;
@@ -26,7 +26,6 @@ export const initial: InkState = {
 	redo: false,
 	ink: false
 };
-const captureOptions = { capture: true, passive: false };
 const travel = (a: Point, b: Point) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 const width = 1600,
 	height = 1000;
@@ -66,6 +65,8 @@ export function mount(
 	let color = 0,
 		bold = false,
 		penOnly = navigator.maxTouchPoints > 0;
+	const lifetime = new AbortController();
+	const captureOptions = { capture: true, passive: false, signal: lifetime.signal };
 	const ctx = canvas.getContext('2d', { desynchronized: true })!;
 	if (!ctx) throw Error('此浏览器无法使用画布。');
 	function refresh() {
@@ -340,15 +341,21 @@ export function mount(
 		const a = active!,
 			count = a.points.length;
 		if (e.type === 'pointermove' || e.type === 'pointerrawupdate') {
-			for (const p of e.getCoalescedEvents?.() || []) add(p);
+			// A move can contain both previously painted raw samples and a new tip.
+			const cutoff = e.type === 'pointermove' ? a.rawTime : undefined;
+			if (cutoff !== undefined && e.timeStamp < cutoff) return;
+			for (const p of e.getCoalescedEvents?.() || []) {
+				if (cutoff === undefined || p.timeStamp > cutoff) add(p);
+			}
+			if (e.type === 'pointerrawupdate') a.rawTime = e.timeStamp;
 		}
 		add(e);
 		if (a.points.length > count) paint(ctx, a, Math.max(0, count - 1), view.k);
 	}
-	function finish(e: PointerEvent) {
-		if (!active || e.pointerId !== active.id) return;
-		if (e.type === 'pointerup') sample(e);
-		const { eraser, points, pen, type } = active!;
+	function finish(e?: PointerEvent) {
+		if (!active || (e && e.pointerId !== active.id)) return;
+		if (e?.type === 'pointerup') sample(e);
+		const { eraser, points, pen, type } = active;
 		active = null;
 		if (type === 'pen') lastPen = performance.now();
 		if (!eraser || hasInk) commit({ eraser, pen, points });
@@ -387,6 +394,34 @@ export function mount(
 		}
 		finish(e);
 	}
+	// Capture can fail. Only follow a pen stroke that started on this canvas.
+	const releaseOutside = (e: PointerEvent) => {
+		if (e.target !== canvas && active?.type === 'pen' && e.pointerType === 'pen') finish(e);
+	};
+	window.addEventListener('pointerup', releaseOutside, captureOptions);
+	window.addEventListener('pointercancel', releaseOutside, captureOptions);
+	window.addEventListener(
+		'blur',
+		() => {
+			if (active?.type === 'pen') finish();
+		},
+		{ signal: lifetime.signal }
+	);
+	// Some tablets dispatch a separate stylus touch for native gestures.
+	canvas.addEventListener(
+		'touchstart',
+		(e) => {
+			if (
+				e.cancelable &&
+				Array.from(e.changedTouches).some((t) => 'touchType' in t && t.touchType === 'stylus')
+			)
+				e.preventDefault();
+		},
+		captureOptions
+	);
+	for (const name of ['contextmenu', 'selectstart', 'dragstart']) {
+		canvas.addEventListener(name, (e) => e.preventDefault(), captureOptions);
+	}
 	canvas.addEventListener(
 		'pointerdown',
 		(e) => {
@@ -396,6 +431,8 @@ export function mount(
 			if (type === 'touch') {
 				if (!startTouch(e)) return;
 			} else if (isPen) {
+				// A new contact is a hard boundary even if the previous up never arrived.
+				if (active?.type === 'pen') finish();
 				if (active && active.type !== 'touch') return;
 				// A pen takes priority over palm contacts, even during navigation.
 				touches.clear();
@@ -432,21 +469,12 @@ export function mount(
 		},
 		captureOptions
 	);
-	// A raw update precedes the corresponding (possibly coalesced) move. Consume
-	// its samples once, then ignore that replay. No feature detection or timer is
-	// needed on browsers which deliver ordinary moves only.
 	function penEvent(e: PointerEvent) {
 		if (active?.type !== 'pen' || e.pointerId !== active.id) return;
 		if (e.cancelable) e.preventDefault();
-		if (e.type === 'pointerrawupdate') {
-			active.raw = true;
-			sample(e);
-		} else if (e.type === 'pointermove') {
-			if (!active.raw) sample(e);
-			active.raw = false;
-		} else endPointer(e);
+		sample(e);
 	}
-	canvas.addEventListener('pointerrawupdate', penEvent as EventListener, true);
+	canvas.addEventListener('pointerrawupdate', penEvent as EventListener, captureOptions);
 	canvas.addEventListener(
 		'pointermove',
 		(e) => {
@@ -469,7 +497,7 @@ export function mount(
 		captureOptions
 	);
 	for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-		canvas.addEventListener(name, endPointer as EventListener, true);
+		canvas.addEventListener(name, endPointer as EventListener, captureOptions);
 
 	redrawView();
 	function flush() {
@@ -481,6 +509,7 @@ export function mount(
 		flush,
 		busy: () => !!(active || gesture),
 		destroy() {
+			lifetime.abort();
 			if (frame) window.cancelAnimationFrame(frame);
 			clearTimeout(timer);
 		}
