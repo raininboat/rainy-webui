@@ -1,4 +1,5 @@
 <script lang="ts">
+	import './paper.css';
 	import { onMount } from 'svelte';
 	import { colors, initial, mount } from './ink';
 
@@ -89,7 +90,8 @@
 						type="button"
 						aria-label={['墨黑', '朱红', '蓝色'][i]}
 						aria-pressed={!state.erase && state.color === i}
-						on:click={() => editor?.command(String(i))}><i style:background={color}></i></button
+						on:click={() => editor?.command(String(i))}
+						><i class="rainy-ink-swatch" style:background={color}></i></button
 					>
 				{/each}
 			</div>
@@ -149,6 +151,7 @@
 				width="1600"
 				height="1000"
 				tabindex="-1"
+				class="rainy-ink-paper"
 				aria-label="手写画布"
 				class:erasing={state.erase}
 			></canvas>

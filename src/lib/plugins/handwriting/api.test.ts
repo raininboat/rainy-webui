@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { canDraw, prepareDrawings } from './api';
+import { canDraw, loadDrawing, prepareDrawings } from './api';
 
 vi.mock('$lib/constants', () => ({ WEBUI_API_BASE_URL: '/api/v1' }));
 const model = 'agent:rainy-workspace:codex:test';
@@ -36,7 +36,7 @@ describe('handwriting composer', () => {
 		expect(ready[1]).toEqual({
 			type: 'handwriting',
 			ink_id,
-			name: 'a.png',
+			name: 'a.webp',
 			size: 1521,
 			status: 'uploaded'
 		});
@@ -59,4 +59,42 @@ describe('handwriting composer', () => {
 		await expect(prepareDrawings(files, 'me')).rejects.toThrow('full');
 		expect(files).toEqual(original);
 	});
+});
+
+describe('handwriting originals', () => {
+	it('compresses large uploads without changing the local draft and can fall back to raw R2', async () => {
+		const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ ink_id })));
+		vi.stubGlobal('localStorage', { token: 'local' });
+		vi.stubGlobal('fetch', fetcher);
+		const local = { ...draft, draft: 'R2|0:' + 'a'.repeat(6000) };
+		await prepareDrawings([local], 'me');
+		const { body, headers } = fetcher.mock.calls[0][1];
+		expect(headers['Content-Encoding']).toBe('gzip');
+		expect(body.size).toBeLessThan(local.draft.length);
+		const unpacked = body.stream().pipeThrough(new DecompressionStream('gzip'));
+		expect(await new Response(unpacked).text()).toBe(local.draft);
+		vi.stubGlobal('CompressionStream', undefined);
+		await prepareDrawings([local], 'me');
+		expect(fetcher.mock.calls[1][1].body).toBe(local.draft);
+		expect(fetcher.mock.calls[1][1].headers['Content-Encoding']).toBeUndefined();
+	});
+
+	it.each(['image/webp', 'image/png'])(
+		'opens %s originals and rejects unexpected types',
+		async (type) => {
+			vi.stubGlobal('localStorage', { token: 'local' });
+			vi.stubGlobal(
+				'fetch',
+				vi
+					.fn()
+					.mockResolvedValueOnce(new Response('data', { headers: { 'Content-Type': type } }))
+					.mockResolvedValueOnce(
+						new Response('data', { headers: { 'Content-Type': 'image/svg+xml' } })
+					)
+			);
+			const { signal } = new AbortController();
+			expect((await loadDrawing(ink_id, signal)).type).toBe(type);
+			await expect(loadDrawing(ink_id, signal)).rejects.toThrow();
+		}
+	);
 });

@@ -45,7 +45,7 @@
 		local = edit ?? {
 			type: 'handwriting',
 			itemId,
-			name: '手写-' + itemId.slice(0, 8) + '.png',
+			name: '手写-' + itemId.slice(0, 8) + '.webp',
 			owner: $user.id
 		};
 		active = true;

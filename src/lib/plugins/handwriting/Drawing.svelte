@@ -1,4 +1,5 @@
 <script lang="ts">
+	import './paper.css';
 	import { useHandwriting } from './index';
 	import { toast } from 'svelte-sonner';
 	import Image from '$lib/components/common/Image.svelte';
@@ -14,6 +15,10 @@
 
 	let blob: Blob | undefined;
 	let src = '';
+	$: format = blob?.type.split(';')[0] === 'image/webp' ? 'webp' : 'png';
+	// The stock lightbox moves to document.body. Mark just our display URLs so
+	// the same stylesheet follows them there. Save and copy use the original.
+	$: preview = src + '#rainy-handwriting';
 	let failed = false;
 	let revision = 0;
 	let working = false;
@@ -92,19 +97,18 @@
 				type="button"
 				on:click={() => $composer?.open(file)}
 				title="继续书写"
-				aria-label="继续书写"><img {src} alt="手写草稿" /></button
+				aria-label="继续书写"><img src={preview} alt="手写草稿" /></button
 			>
 		{:else}
 			<Image
-				{src}
+				src={preview}
 				alt="手写提问"
-				imageClassName={small
-					? 'w-20 rounded-lg bg-white'
-					: 'max-h-80 max-w-full rounded-xl bg-white object-contain'}
+				imageClassName={small ? 'w-20 rounded-lg' : 'max-h-80 max-w-full rounded-xl object-contain'}
 			/>
 			{#if !small}
 				<div class="actions">
-					<a href={src} download="手写提问.png">保存 PNG</a>
+					<a href={src} download={'手写提问.' + format}>保存 {format === 'webp' ? 'WebP' : 'PNG'}</a
+					>
 					{#if annotate && $composer}
 						<button type="button" disabled={working} on:click={copy}>复制并标注</button>
 						<button type="button" disabled={working} on:click={save}>存入收件箱</button>
