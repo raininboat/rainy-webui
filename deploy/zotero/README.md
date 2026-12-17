@@ -24,6 +24,8 @@ journalctl --user -u rainy-zotero-index.service -n 25 --no-pager
 
 需要重新制包时，由开发账号在 `open-webui-source` 仓库根目录运行 `python3 -m zipfile -c rainy-zotero-library-sync.xpi deploy/zotero/addon/manifest.json deploy/zotero/addon/bootstrap.js`，再将生成的 XPI 放入交付包。
 
+Zotero 10.0.8 安装器要求声明 HTTPS 更新地址。本扩展使用保留的 `.invalid` 域名，后续版本仍通过交付包手动安装。
+
 工作台与扩展共用 Zotero 数据目录下的私有 `.rainy-webui-sync-token` 文件。VPS 已配置该文件。新安装时可以用 `umask 077; set -C; openssl rand -hex 32 > "$HOME/Zotero/.rainy-webui-sync-token"` 创建。若使用自定义 Zotero 数据目录，WebUI 的 `RAINY_ZOTERO_STORAGE_DIR` 指向其 `storage` 子目录。凭据由服务在本机读取。
 
 工作台管理员在已打开的聊天文库右上角点击「立即同步」。Zotero 先使用现有的个人库同步设置，然后工作台启动同一个索引服务。若同步期间索引服务已有一轮在运行，工作台等这一轮结束，再保证同步之后有新一轮检查。状态显示在文库标题下方。

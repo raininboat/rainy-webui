@@ -2,6 +2,7 @@
 	import { getMachines } from '$lib/apis/machines';
 	import { resolveToolApprovalMode } from '$lib/utils/toolPermissions';
 	import type { AppLayoutContext, MachineContext } from '$lib/types';
+	import { installHandwriting } from '$lib/plugins/handwriting';
 	import { setChatContext } from './context';
 	import {
 		estimateRequestTokens,
@@ -14,6 +15,7 @@
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	const i18n: Writable<i18nType> = getContext('i18n');
+	const handwriting = installHandwriting();
 	const appLayout = getContext<AppLayoutContext | undefined>('appLayout');
 
 	import { goto, beforeNavigate, afterNavigate } from '$app/navigation';
@@ -1033,7 +1035,7 @@
 			const input = JSON.parse(storageChatInput);
 			prompt = input.prompt ?? '';
 			messageInput?.setText(prompt);
-			files = input.files ?? [];
+			files = handwriting.restore(input.files ?? [], $user?.id);
 			applyChatInputControls(input);
 			// Ignore approval modes in older drafts. Restoring input must not overwrite chat
 			// parameters or invoke the change handler, which can save settings and approve tools.
@@ -5153,6 +5155,19 @@
 			return { status: 'deferred' };
 		}
 
+		if (handwriting.hasDrawings(files)) {
+			const draft = files;
+			const text = prompt;
+			processing = 'uploading';
+			const ready = await handwriting.prepare(draft);
+			processing = '';
+			if (!ready || draft !== files || text !== prompt) {
+				if (draft === files && !$temporaryChat) saveDraft(getChatInputDraft(), getDraftChatId(), false);
+				return { status: 'rejected' };
+			}
+			files = ready;
+		}
+
 		// Uploads need the chat first. Otherwise the message shows at once and submitPrompt sets
 		// up the chat, which can take several round trips (e.g. a folder's working directory).
 		if (
@@ -6229,6 +6244,7 @@
 
 		if (draft.prompt !== null && draft.prompt.length < MAX_DRAFT_LENGTH) {
 			const key = getChatInputKey(chatId);
+			if (handwriting.saveLocal(key, draft)) return;
 			const write = () => sessionStorage.setItem(key, JSON.stringify(draft));
 			if (debounce) {
 				saveDraftTimeout = setTimeout(write, 500);
@@ -6266,6 +6282,7 @@
 	};
 
 	const clearDraft = async (chatId: string | null = null) => {
+		if (handwriting.hasDrawings(files)) return;
 		if (saveDraftTimeout) {
 			clearTimeout(saveDraftTimeout);
 		}

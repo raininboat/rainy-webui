@@ -14,6 +14,7 @@ from open_webui.events import EVENTS, publish_event
 from open_webui.routers.mcp import turns
 from open_webui.utils.machines import machine_id_of
 from open_webui.models.chats import Chats
+from open_webui.plugins.handwriting import prepare_turn
 from open_webui.routers.rainy_chat_attachments import MACHINE_ID, attachment_prompt, is_staged_path
 from open_webui.utils.chat_id import is_saved_chat_id
 from open_webui.utils.middleware import convert_url_images_to_base64, publish_chat_finished_event
@@ -232,7 +233,7 @@ async def run(request, form_data, user, metadata, model):
         for p in (m.get('content') if isinstance(m.get('content'), list) else [])
         if p.get('type') == 'image_url' and p.get('image_url', {}).get('url', '').startswith('data:image/')
     ]
-    remaining = MAX_IMAGE_BYTES
+    prompt, remaining = await prepare_turn(user.id, files, supports_staging, prompt, images, MAX_IMAGE_BYTES)
     for path in paths:
         image_type = mimetypes.guess_type(path)[0]
         if image_type in IMAGE_TYPES:

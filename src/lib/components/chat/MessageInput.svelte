@@ -84,6 +84,8 @@
 	import { createNoteHandler } from '../notes/utils';
 	import { getSuggestionRenderer } from '../common/RichTextInput/suggestions';
 
+	import Handwriting from '$lib/plugins/handwriting/Composer.svelte';
+	let handwritingOpen = false;
 	import InputMenu from './MessageInput/InputMenu.svelte';
 	import VoiceRecording from './MessageInput/VoiceRecording.svelte';
 	import ModelSelector from './ModelSelector.svelte';
@@ -2301,7 +2303,17 @@
 								</div>
 							{/if}
 
-							{#if files.length > 0}
+							<Handwriting
+								bind:files
+								bind:active={handwritingOpen}
+								{chatId}
+								models={selectedModelIds}
+								machine={$selectedMachineId}
+								temporary={$temporary}
+								enabled={fileUploadEnabled && !disabled}
+								send={() => dispatch('submit', prompt)}
+							/>
+							{#if !handwritingOpen && files.length > 0}
 								<div class="mx-2 mt-2 pb-1 flex items-center flex-wrap gap-1.5">
 									{#each files as file, fileIdx}
 										{#if !file.attachment_id && (file.type === 'image' || isRasterImageContentType(file?.content_type))}
@@ -2401,7 +2413,7 @@
 								</div>
 							{/if}
 
-							<div class="px-2 relative">
+							<div class="px-2 relative" hidden={handwritingOpen}>
 								{#if prompt.split('\n').length > 2}
 									<button
 										type="button"
@@ -2613,7 +2625,7 @@
 								</div>
 							</div>
 
-							<div class=" flex justify-between mt-0.5 mb-2 mx-0.5 max-w-full" dir="ltr">
+							<div class=" flex justify-between mt-0.5 mb-2 mx-0.5 max-w-full" style:display={handwritingOpen ? 'none' : undefined} dir="ltr">
 								<div class="ms-1 self-end flex items-center">
 									<InputMenu
 										bind:show={showInputMenu}
@@ -2690,7 +2702,7 @@
 										onClose={async () => {
 											await tick();
 
-											if (!$mobile && document.activeElement === document.body) {
+											if (!handwritingOpen && !$mobile && document.activeElement === document.body) {
 												const chatInput = document.getElementById(inputId);
 												chatInput?.focus();
 											}
