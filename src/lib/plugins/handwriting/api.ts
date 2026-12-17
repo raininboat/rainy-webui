@@ -25,9 +25,23 @@ export async function loadDrawing(inkId: string, signal: AbortSignal) {
 		headers: { Authorization: 'Bearer ' + localStorage.token },
 		signal
 	});
-	if (!response.ok || response.headers.get('content-type') !== 'image/png')
-		throw Error('手写图不可用。');
+	const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+	if (!response.ok || mime !== 'image/webp') throw Error('手写图不可用。');
 	return await response.blob();
+}
+
+// R2 stays editable locally. Compress only the wire copy, when this saves space.
+async function uploadBody(draft: string) {
+	if (draft.length >= 4096 && typeof CompressionStream !== 'undefined') {
+		try {
+			const stream = new Blob([draft]).stream().pipeThrough(new CompressionStream('gzip'));
+			const body = await new Response(stream).blob();
+			if (body.size < draft.length) return body;
+		} catch {
+			// Some web views expose the API without a working compressor.
+		}
+	}
+	return draft;
 }
 
 export async function prepareDrawings(files: any[], owner: string) {
@@ -43,13 +57,15 @@ export async function prepareDrawings(files: any[], owner: string) {
 			size = file.size;
 		if (file.draft) {
 			if (file.owner !== owner) throw Error('当前账户无法使用这张手写草稿。');
+			const body = await uploadBody(file.draft);
 			const response = await fetch(url, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/octet-stream',
+					...(typeof body === 'string' ? {} : { 'Content-Encoding': 'gzip' }),
 					Authorization: 'Bearer ' + localStorage.token
 				},
-				body: file.draft
+				body
 			});
 			const saved = await response.json().catch(() => ({}));
 			if (!response.ok)

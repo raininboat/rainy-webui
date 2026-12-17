@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { canDraw, prepareDrawings } from './api';
+import { canDraw, loadDrawing, prepareDrawings } from './api';
 
 vi.mock('$lib/constants', () => ({ WEBUI_API_BASE_URL: '/api/v1' }));
 const model = 'agent:rainy-workspace:codex:test';
@@ -7,7 +7,7 @@ const draft = {
 	type: 'handwriting',
 	itemId: 'local',
 	owner: 'me',
-	name: 'a.png',
+	name: 'a.webp',
 	draft: 'R2|0:abc'
 };
 const ink_id = 'a'.repeat(64);
@@ -36,7 +36,7 @@ describe('handwriting composer', () => {
 		expect(ready[1]).toEqual({
 			type: 'handwriting',
 			ink_id,
-			name: 'a.png',
+			name: 'a.webp',
 			size: 1521,
 			status: 'uploaded'
 		});
@@ -52,11 +52,45 @@ describe('handwriting composer', () => {
 			.mockResolvedValueOnce(Response.json({ detail: 'full' }, { status: 507 }));
 		vi.stubGlobal('localStorage', { token: 'local' });
 		vi.stubGlobal('fetch', upload);
-		const files = [draft, { ...draft, name: 'b.png' }];
+		const files = [draft, { ...draft, name: 'b.webp' }];
 		const original = structuredClone(files);
 		await expect(prepareDrawings(files, 'other')).rejects.toThrow();
 		expect(upload).not.toHaveBeenCalled();
 		await expect(prepareDrawings(files, 'me')).rejects.toThrow('full');
 		expect(files).toEqual(original);
+	});
+});
+
+describe('handwriting originals', () => {
+	it('compresses large uploads without changing the local draft and can fall back to raw R2', async () => {
+		const fetcher = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ ink_id })));
+		vi.stubGlobal('localStorage', { token: 'local' });
+		vi.stubGlobal('fetch', fetcher);
+		const local = { ...draft, draft: 'R2|0:' + 'a'.repeat(6000) };
+		await prepareDrawings([local], 'me');
+		const { body, headers } = fetcher.mock.calls[0][1];
+		expect(headers['Content-Encoding']).toBe('gzip');
+		expect(body.size).toBeLessThan(local.draft.length);
+		const unpacked = body.stream().pipeThrough(new DecompressionStream('gzip'));
+		expect(await new Response(unpacked).text()).toBe(local.draft);
+		vi.stubGlobal('CompressionStream', undefined);
+		await prepareDrawings([local], 'me');
+		expect(fetcher.mock.calls[1][1].body).toBe(local.draft);
+		expect(fetcher.mock.calls[1][1].headers['Content-Encoding']).toBeUndefined();
+	});
+
+	it('accepts only WebP originals', async () => {
+		vi.stubGlobal('localStorage', { token: 'local' });
+		const fetcher = vi.fn();
+		vi.stubGlobal('fetch', fetcher);
+		const { signal } = new AbortController();
+		for (const type of ['image/webp', 'image/png', 'image/svg+xml']) {
+			fetcher.mockResolvedValueOnce(new Response('data', { headers: { 'Content-Type': type } }));
+			if (type === 'image/webp') {
+				expect((await loadDrawing(ink_id, signal)).type).toBe(type);
+			} else {
+				await expect(loadDrawing(ink_id, signal)).rejects.toThrow();
+			}
+		}
 	});
 });

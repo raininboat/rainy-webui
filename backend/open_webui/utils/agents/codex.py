@@ -153,11 +153,15 @@ async def run(transport, output, prompt, images, options):
             value = next((chat_params.get(key) for key in aliases if chat_params.get(key)), None)
             if isinstance(value, str) and value.strip():
                 turn_options[field] = value.strip()
+
+        def turn_input(text, images):
+            return [{'type': 'text', 'text': text}, *[{'type': 'image', 'url': image} for image in images]]
+
         result = await client.request(
             'turn/start',
             {
                 'threadId': thread_id,
-                'input': [{'type': 'text', 'text': prompt}, *[{'type': 'image', 'url': image} for image in images]],
+                'input': turn_input(prompt, images),
                 **turn_options,
             },
         )
@@ -165,11 +169,13 @@ async def run(transport, output, prompt, images, options):
         # Later regenerations and edits fork the thread through this turn.
         output.state['turn'] = turn_id
 
-        async def steer(text):
-            await client.request(
+        async def steer(text, images=None):
+            result = await client.request(
                 'turn/steer',
-                {'threadId': thread_id, 'expectedTurnId': turn_id, 'input': [{'type': 'text', 'text': text}]},
+                {'threadId': thread_id, 'expectedTurnId': turn_id, 'input': turn_input(text, images or ())},
             )
+            if images is not None and result.get('turnId') != turn_id:
+                raise ValueError('Codex did not acknowledge the active turn')
 
         output.steer = steer
         while True:

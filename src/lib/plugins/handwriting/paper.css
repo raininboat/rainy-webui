@@ -1,0 +1,8 @@
+/* Map the fixed sRGB palette at display time, including the grid and the five
+   coverage levels. Reversing lightness and restoring hue keeps red and blue
+   distinct. No pixel readback, draft rewrite or new image on a theme change. */
+.dark .rainy-ink-paper,
+.dark .rainy-ink-swatch,
+.dark img[src^='blob:'][src$='#rainy-handwriting'] {
+	filter: invert(1) contrast(0.78) hue-rotate(180deg) brightness(1.12) saturate(1.1);
+}

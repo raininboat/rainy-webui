@@ -5,13 +5,14 @@ import base64
 from contextlib import contextmanager, suppress
 import fcntl
 import hashlib
+from io import BytesIO
 import logging
 import os
 import re
 import stat
-import struct
 import time
-import zlib
+
+from PIL import Image
 
 from open_webui.utils.agents.codex_visualization_store import (
     MIN_CHAT_FREE_BYTES,
@@ -21,10 +22,10 @@ from open_webui.utils.agents.codex_visualization_store import (
 )
 
 MAX_BYTES = 256 * 1024**2
-MAX_PNG = 2 * 1024**2
+MAX_IMAGE = 2 * 1024**2
 MAX_RASTER = 1_070_000
 INK_ID = re.compile('[0-9a-f]{64}')
-NAME = re.compile(r'([0-9a-f]{64})\.([0-9a-f]{64})\.png(\.upload)?')
+NAME = re.compile(r'([0-9a-f]{64})\.([0-9a-f]{64})\.webp(\.upload)?')
 log = logging.getLogger(__name__)
 
 # Polymer R2. 160 tiles, 4 bits per pixel, five opacity levels per pen over white.
@@ -33,8 +34,7 @@ TILE = 100
 TILE_PIXELS = TILE * TILE
 COLS, TILE_COUNT = WIDTH // TILE, WIDTH * HEIGHT // TILE_PIXELS
 COLORS = bytes.fromhex('17313c bd3f32 1566c1')
-# Indexed PNG over white. R2 reserves zero for fully erased pixels and
-# keeps five opacity levels per pen so antialiased edges survive handoff.
+# Index zero is erased paper. Preserve the exact colors for copying and annotation.
 WHITE = b'\xff\xff\xff'
 RASTER_PALETTE = WHITE + bytes(
     ((5 - level) * 255 + level * channel + 2) // 5
@@ -96,27 +96,22 @@ def _decode_raster(ink):
     return tiles
 
 
-def render_png(ink: str) -> bytes:
+def render_webp(ink: str) -> bytes:
+    # Only encode validated R2 tiles. Clients cannot upload arbitrary image files here.
     drawing = _decode_raster(ink)
-    palette = RASTER_PALETTE
-    rows = bytearray((WIDTH + 1) * HEIGHT)
-    for index, pixels in drawing.items():
+    pixels = bytearray(WIDTH * HEIGHT)
+    for index, tile in drawing.items():
         y, x = divmod(index, COLS)
-        offset = y * TILE * (WIDTH + 1) + x * TILE + 1
+        offset = y * TILE * WIDTH + x * TILE
         for i in range(0, TILE_PIXELS, TILE):
-            rows[offset : offset + TILE] = pixels[i : i + TILE]
-            offset += WIDTH + 1
+            pixels[offset : offset + TILE] = tile[i : i + TILE]
+            offset += WIDTH
 
-    def chunk(tag, content):
-        return struct.pack('>I', len(content)) + tag + content + struct.pack('>I', zlib.crc32(tag + content))
-
-    return (
-        b'\x89PNG\r\n\x1a\n'
-        + chunk(b'IHDR', struct.pack('>IIBBBBB', WIDTH, HEIGHT, 8, 3, 0, 0, 0))
-        + chunk(b'PLTE', palette)
-        + chunk(b'IDAT', zlib.compress(rows))
-        + chunk(b'IEND', b'')
-    )
+    with Image.frombytes('P', (WIDTH, HEIGHT), bytes(pixels)) as image:
+        image.putpalette(RASTER_PALETTE)
+        output = BytesIO()
+        image.save(output, format='WEBP', lossless=True, method=2)
+        return output.getvalue()
 
 
 class OutOfSpace(Exception):
@@ -139,13 +134,13 @@ def _directory(write=False):
 
 
 def save_drawing(user_id, ink):
-    png = render_png(ink)
-    if len(png) > MAX_PNG:
-        raise ValueError('png')
+    data = render_webp(ink)
+    if len(data) > MAX_IMAGE:
+        raise ValueError('image')
     owner = _owner(user_id)
     # Identical retries, including partial batches, occupy one file per owner.
-    ink_id = hashlib.sha256(owner.encode() + png).hexdigest()
-    name = f'{owner}.{ink_id}.png'
+    ink_id = hashlib.sha256(owner.encode() + data).hexdigest()
+    name = f'{owner}.{ink_id}.webp'
     # Only a Codex turn can promote a new upload to a sent image.
     staged = name + '.upload'
     with _directory(write=True) as fd:
@@ -160,11 +155,11 @@ def save_drawing(user_id, ink):
                     if entry.name in (name, staged):
                         exists = entry.name
         if exists:
-            if read_regular_file(fd, exists, MAX_PNG) != png:
+            if read_regular_file(fd, exists, MAX_IMAGE) != data:
                 raise OSError('Invalid handwriting record')
             os.utime(exists, dir_fd=fd, follow_symlinks=False)
         else:
-            needed = ((len(png) + fs.f_frsize - 1) // fs.f_frsize) * fs.f_frsize
+            needed = ((len(data) + fs.f_frsize - 1) // fs.f_frsize) * fs.f_frsize
             if used + needed > MAX_BYTES or fs.f_bavail * fs.f_frsize < MIN_CHAT_FREE_BYTES + needed:
                 raise OutOfSpace
             pending = '.pending'
@@ -178,7 +173,7 @@ def save_drawing(user_id, ink):
             )
             try:
                 with os.fdopen(file_fd, 'wb') as out:
-                    out.write(png)
+                    out.write(data)
                     out.flush()
                     os.fsync(out.fileno())
                 os.rename(pending, staged, src_dir_fd=fd, dst_dir_fd=fd)
@@ -187,7 +182,7 @@ def save_drawing(user_id, ink):
                 with suppress(FileNotFoundError):
                     os.unlink(pending, dir_fd=fd)
             used += needed
-    return {'ink_id': ink_id, 'size': len(png), 'used': used, 'limit': MAX_BYTES}
+    return {'ink_id': ink_id, 'size': len(data), 'used': used, 'limit': MAX_BYTES}
 
 
 def read_drawing(user_id, ink_id, *, sent=False):
@@ -196,18 +191,19 @@ def read_drawing(user_id, ink_id, *, sent=False):
     owner = _owner(user_id)
     try:
         with _directory(write=sent) as fd:
-            name = f'{owner}.{ink_id}.png'
-            if sent:
-                with suppress(FileNotFoundError):
-                    os.rename(name + '.upload', name, src_dir_fd=fd, dst_dir_fd=fd)
-            else:
+            if not sent:
                 fcntl.flock(fd, fcntl.LOCK_SH)
-            try:
-                data = read_regular_file(fd, name, MAX_PNG)
-            except FileNotFoundError:
-                data = read_regular_file(fd, name + '.upload', MAX_PNG)
-        if data and hashlib.sha256(owner.encode() + data).hexdigest() == ink_id:
-            return data
+            name = f'{owner}.{ink_id}.webp'
+            for path in (name, name + '.upload'):
+                try:
+                    data = read_regular_file(fd, path, MAX_IMAGE)
+                except FileNotFoundError:
+                    continue
+                if not data or hashlib.sha256(owner.encode() + data).hexdigest() != ink_id:
+                    return None
+                if sent and path == name + '.upload':
+                    os.rename(path, name, src_dir_fd=fd, dst_dir_fd=fd)
+                return data
     except OSError:
         pass
     return None
@@ -224,7 +220,7 @@ def drawing_images(user_id, files, budget):
         budget -= len(data)
         if budget < 0:
             raise ValueError('本次手写图过大，请分次发送。')
-        images.append('data:image/png;base64,' + base64.b64encode(data).decode())
+        images.append('data:image/webp;base64,' + base64.b64encode(data).decode())
     return images, budget
 
 

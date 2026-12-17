@@ -1,13 +1,16 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import gzip
+import hashlib
+from io import BytesIO
 import os
 from pathlib import Path
-import struct
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
-import zlib
+
+from PIL import Image
 
 from open_webui.plugins.handwriting import prepare_turn, store
 
@@ -30,18 +33,39 @@ class HandwritingTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(mock.stop)
         self.directory = root / 'chat-handwriting'
 
-    def test_png_geometry_palette_and_erased_paper(self):
-        data = store.render_png(INK)
-        self.assertTrue(data.startswith(b'\x89PNG\r\n\x1a\n'))
-        self.assertEqual(struct.unpack('>IIBB', data[16:26]), (1600, 1000, 8, 3))
-        palette = data.split(b'PLTE', 1)[1][:48]
-        self.assertEqual(palette[:3], b'\xff' * 3)
-        self.assertEqual(palette[15:18], bytes.fromhex('17313c'))
-        self.assertEqual(palette[-3:], bytes.fromhex('1566c1'))
-        rows = zlib.decompress(data.split(b'IDAT', 1)[1])
-        self.assertEqual(len(rows), 1601 * 1000)
-        self.assertEqual(rows[1:3], b'\x05\x00')
-        self.assertEqual(rows[900 * 1601 + 1501], 15)
+    def test_webp_restores_paper_and_all_pen_levels(self):
+        packed = bytes([0]) + bytes.fromhex('0123456789abcdef') + bytes(4992)
+        data = store.render_webp('R2|0:' + base64.b64encode(packed).decode() + '|159:' + tile(15))
+        self.assertEqual(data[8:16], b'WEBPVP8L')
+        with Image.open(BytesIO(data)) as image:
+            self.assertEqual(image.size, (1600, 1000))
+            self.assertEqual(image.format, 'WEBP')
+            rgb = image.convert('RGB')
+            self.assertEqual(rgb.crop((0, 0, 16, 1)).tobytes(), store.RASTER_PALETTE)
+            self.assertEqual(rgb.getpixel((1500, 900)), (21, 102, 193))
+            self.assertEqual(rgb.getpixel((1599, 999)), (255, 255, 255))
+
+    def test_only_webp_records_are_read_and_managed(self):
+        result = store.save_drawing('owner', INK)
+        owner = store._owner('owner')
+        old = b'\x89PNG\r\n\x1a\n'
+        old_id = hashlib.sha256(owner.encode() + old).hexdigest()
+        path = self.directory / f'{owner}.{old_id}.png'
+        path.write_bytes(old)
+        self.assertIsNone(store.read_drawing('owner', old_id, sent=True))
+        with self.assertRaises(ValueError):
+            store.drawing_images('owner', [{'type': 'handwriting', 'ink_id': old_id}], 10**6)
+        self.assertEqual(store.save_drawing('owner', INK), result)
+        self.assertEqual(set(store._candidates(False, time.time() + 60)), {result['ink_id']})
+        self.assertEqual(path.read_bytes(), old)
+
+    def test_corrupt_staged_image_is_never_promoted(self):
+        result = store.save_drawing('owner', INK)
+        (path,) = self.directory.iterdir()
+        path.chmod(0o600)
+        path.write_bytes(b'corrupt')
+        self.assertIsNone(store.read_drawing('owner', result['ink_id'], sent=True))
+        self.assertTrue(path.exists())
 
     def test_only_valid_nonempty_raster_is_accepted(self):
         for ink in (
@@ -65,7 +89,7 @@ class HandwritingTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(r == results[0] for r in results))
         self.assertEqual(len(list(self.directory.iterdir())), 1)
         key = results[0]['ink_id']
-        self.assertEqual(store.read_drawing('owner', key), store.render_png(INK))
+        self.assertEqual(store.read_drawing('owner', key), store.render_webp(INK))
         self.assertIsNone(store.read_drawing('other', key))
         self.assertIsNone(store.read_drawing('owner', '../' + key))
         self.assertNotEqual(store.save_drawing('other', INK)['ink_id'], key)
@@ -86,8 +110,8 @@ class HandwritingTests(unittest.IsolatedAsyncioTestCase):
         images = []
         text, left = await prepare_turn('owner', files, True, '', images, 10**6)
         self.assertIn('手写', text)
-        self.assertEqual(images, ['data:image/png;base64,' + base64.b64encode(store.render_png(INK)).decode()])
-        self.assertEqual(left, 10**6 - len(store.render_png(INK)))
+        self.assertEqual(images, ['data:image/webp;base64,' + base64.b64encode(store.render_webp(INK)).decode()])
+        self.assertEqual(left, 10**6 - len(store.render_webp(INK)))
         self.assertEqual((await prepare_turn('owner', files, True, '看图', [], 10**6))[0], '看图')
         self.assertEqual(await prepare_turn('owner', files[1:], False, 'ok', [], 50), ('ok', 50))
         for owner, supported, limit in [('other', True, 10**6), ('owner', False, 10**6), ('owner', True, 10)]:
@@ -135,9 +159,12 @@ class HandwritingRouteTests(unittest.IsolatedAsyncioTestCase):
         routes = {r.name: r.endpoint for r in router.routes}
         user = SimpleNamespace(id='one')
 
-        def req(t, body=b''):
+        def req(t, body=b'', encoding=None):
+            headers = [(b'content-type', t)]
+            if encoding:
+                headers.append((b'content-encoding', encoding))
             return Request(
-                {'type': 'http', 'headers': [(b'content-type', t)]},
+                {'type': 'http', 'headers': headers},
                 receive=AsyncMock(return_value={'type': 'http.request', 'body': body}),
             )
 
@@ -149,7 +176,8 @@ class HandwritingRouteTests(unittest.IsolatedAsyncioTestCase):
         result = await routes['upload_handwriting'](req(b'application/octet-stream', INK.encode()), 'pc', user)
         ink = result['ink_id']
         content = await routes['get_handwriting'](req(b''), 'pc', ink, user)
-        self.assertEqual(content.body, store.render_png(INK))
+        self.assertEqual(content.headers['content-type'], 'image/webp')
+        self.assertEqual(content.body, store.render_webp(INK))
         self.assertEqual(content.headers['cache-control'], 'private, no-store')
         with self.assertRaises(HTTPException) as error:
             await routes['get_handwriting'](req(b''), 'pc', ink, SimpleNamespace(id='two'))
@@ -162,9 +190,22 @@ class HandwritingRouteTests(unittest.IsolatedAsyncioTestCase):
 
         with patch('open_webui.utils.rainy_chat_attachments.subprocess.run', side_effect=intake):
             result = await routes['save_handwriting'](req(b'application/json'), 'pc', ink, user)
-            self.assertEqual(result['name'], f'手写-{ink[:10]}.png')
+            self.assertEqual(result['name'], f'手写-{ink[:10]}.webp')
         self.assertEqual(machine.await_count, 5)
         self.assertEqual(write.await_count, 3)
+        encoded = gzip.compress(INK.encode())
+        for wire, encoding, status in (
+            (encoded, b'br', 415),
+            (b'invalid', b'gzip', 400),
+            (encoded[:-1], b'gzip', 400),
+            (encoded + encoded, b'gzip', 400),
+            (gzip.compress(bytes(store.MAX_RASTER + 1)), b'gzip', 413),
+        ):
+            with self.subTest(status=status), self.assertRaises(HTTPException) as error:
+                await routes['upload_handwriting'](req(b'application/octet-stream', wire, encoding), 'pc', user)
+            self.assertEqual(error.exception.status_code, status)
+        compressed = await routes['upload_handwriting'](req(b'application/octet-stream', encoded, b'gzip'), 'pc', user)
+        self.assertEqual(compressed['ink_id'], ink)
         write.side_effect = HTTPException(403)
         with self.assertRaises(HTTPException) as error:
             await routes['upload_handwriting'](req(b'application/octet-stream', INK.encode()), 'pc', user)
