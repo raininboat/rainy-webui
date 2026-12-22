@@ -4,6 +4,8 @@ import asyncio
 import contextlib
 import json
 
+from open_webui.plugins.codex_resume import resume_thread
+
 from .codex_visualizations import MAX_CARDS, REF_START, VisualizationStage, visualization_parts
 
 
@@ -126,15 +128,9 @@ async def run(transport, output, prompt, images, options):
                 params['config'][f'mcp_servers.{server["name"]}.url'] = options['open_webui_url'] + server['path']
                 params['config'][f'mcp_servers.{server["name"]}.bearer_token_env_var'] = 'OPEN_WEBUI_TOKEN'
         if options.get('resume'):
-            params['threadId'] = options['resume']
-        if options.get('resume') and options.get('fork'):
-            # A regenerated or edited message: copy the thread through the turn it follows.
-            result = await client.request('thread/fork', {**params, 'lastTurnId': options['resume_at']})
-            turns = result['thread'].get('turns') or []
-            if options.get('resume_at') and (not turns or turns[-1].get('id') != options['resume_at']):
-                raise ValueError('Update Codex to regenerate or edit earlier messages in this chat')
+            result = await resume_thread(client, params, options)
         else:
-            result = await client.request('thread/resume' if options.get('resume') else 'thread/start', params)
+            result = await client.request('thread/start', params)
         thread_id = result['thread']['id']
         output.state['session_id'] = thread_id
         await output.flush(force=True, persist=True)

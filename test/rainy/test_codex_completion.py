@@ -27,19 +27,23 @@ def isolated_storage(data_dir):
 
 
 class Transport:
-    def __init__(self, notifications):
+    def __init__(self, notifications, responses=None):
         self.messages = asyncio.Queue()
         self.notifications = notifications
         self.requests = []
+        self.params = {}
+        self.responses = responses or {}
 
     async def write(self, raw):
         message = json.loads(raw)
         method = message['method']
         self.requests.append(method)
         if 'id' in message:
+            self.params[method] = message['params']
             responses = {
                 'thread/start': {'thread': {'id': 'parent'}},
                 'turn/start': {'turn': {'id': 'parent-turn'}},
+                **self.responses,
             }
             await self.messages.put({'id': message['id'], 'result': responses.get(method, {})})
         if method == 'turn/start':
@@ -126,6 +130,43 @@ def completion(thread, turn, status='completed', error=None):
 
 
 class CompletionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_resume_without_replaying_history(self):
+        transport = Transport([completion('parent', 'parent-turn')], {'thread/resume': {'thread': {'id': 'parent'}}})
+        await codex.run(transport, Output(), 'test', [], {'cwd': '/tmp', 'model': 'test', 'resume': 'parent'})
+        self.assertTrue(transport.params['thread/resume']['excludeTurns'])
+        self.assertEqual(transport.params['thread/resume']['threadId'], 'parent')
+        self.assertNotIn('thread/turns/list', transport.requests)
+
+    async def test_fork_checks_only_the_last_turn_before_sending(self):
+        options = {'cwd': '/tmp', 'model': 'test', 'resume': 'source', 'fork': True, 'resume_at': 'target'}
+        for ids in (['target', 'previous', 'older'], ['target'], ['wrong', 'target'], []):
+            with self.subTest(ids=ids):
+                turns = [{'id': turn} for turn in ids]
+                transport = Transport(
+                    [completion('parent', 'parent-turn')],
+                    {'thread/fork': {'thread': {'id': 'parent', 'turns': []}}, 'thread/turns/list': {'data': turns}},
+                )
+                if ids and ids[0] == 'target':
+                    await codex.run(transport, Output(), 'test', [], options)
+                    self.assertEqual(transport.params['turn/start']['threadId'], 'parent')
+                else:
+                    with self.assertRaisesRegex(ValueError, 'fork point'):
+                        await codex.run(transport, Output(), 'test', [], options)
+                    self.assertNotIn('turn/start', transport.requests)
+                self.assertTrue(transport.params['thread/fork']['excludeTurns'])
+                self.assertEqual(transport.params['thread/fork']['lastTurnId'], 'target')
+                self.assertEqual(
+                    transport.params['thread/turns/list'],
+                    {'threadId': 'parent', 'sortDirection': 'desc', 'limit': 3, 'itemsView': 'notLoaded'},
+                )
+
+    async def test_older_fork_response_includes_turns_in_chronological_order(self):
+        thread = {'id': 'parent', 'turns': [{'id': 'previous'}, {'id': 'target'}]}
+        transport = Transport([completion('parent', 'parent-turn')], {'thread/fork': {'thread': thread}})
+        options = {'cwd': '/tmp', 'model': 'test', 'resume': 'source', 'fork': True, 'resume_at': 'target'}
+        await codex.run(transport, Output(), 'test', [], options)
+        self.assertNotIn('thread/turns/list', transport.requests)
+
     async def run_adapter(self, notifications):
         transport = Transport(notifications)
         output = Output()
