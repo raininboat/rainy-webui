@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/stores/session';
 	import { resolveMachineTarget } from '$lib/apis/machines';
 	import type { MachineContext } from '$lib/types';
 	import { estimateRequestTokens, getContextBreakdown } from '$lib/utils/contextUsage';
@@ -62,13 +63,21 @@
 		getCurrentDateTime,
 		getFormattedDate,
 		getFormattedTime,
+		getMediaCapability,
 		getUserPosition,
 		getUserTimezone,
 		getWeekday,
 		isRasterImageContentType
 	} from '$lib/utils';
 	import { uploadFile } from '$lib/apis/files';
-	import { filesystemFile, getCwd, templatesApi, uploadNewFileToMachine } from '$lib/apis/machines';
+	import {
+		deleteEntry,
+		filesystemFile,
+		getCwd,
+		templatesApi,
+		uploadNewFileToMachine,
+		uploadToMachine
+	} from '$lib/apis/machines';
 	import { isSavedChatId } from '$lib/utils/chatId';
 	import { generateAutoCompletion } from '$lib/apis';
 	import { deleteFileById } from '$lib/apis/files';
@@ -188,6 +197,7 @@
 
 	export let autoScroll = false;
 	export let generating = false;
+	export let streaming = false;
 
 	export let atSelectedModel: Model | undefined = undefined;
 	export let selectedModels: string[];
@@ -207,7 +217,7 @@
 	);
 
 	export let history;
-	export let runIds = null;
+	export let runIds: string[] | null = null;
 	export let askUser: AskUserPrompt = {
 		show: false,
 		questions: [],
@@ -223,7 +233,7 @@
 			(history.currentId && history.messages[history.currentId]?.done != true) ||
 			generating);
 	const isActiveStore = writable(false);
-	$: isActiveStore.set(isActive);
+	$: isActiveStore.set(streaming);
 	$: canCompact = !!history?.currentId;
 	$: canSide =
 		($_user?.role === 'admin' ||
@@ -356,7 +366,7 @@
 		files: files
 			.filter(
 				(file) =>
-					file.type !== 'image' && !(file.file instanceof File) && file.status !== 'uploading'
+					file.type !== 'image' && !(file.upload instanceof File) && file.status !== 'uploading'
 			)
 			.map((file) => {
 				return {
@@ -442,7 +452,7 @@
 			text = text.replaceAll('{{USER_LOCATION}}', String(location));
 		}
 
-		const sessionUser = await getSessionUser(localStorage.token);
+		const sessionUser = await getSessionUser(getAccessToken());
 
 		if (text.includes('{{USER_NAME}}')) {
 			const name = sessionUser?.name || 'User';
@@ -544,6 +554,7 @@
 	};
 
 	export const focus = (options: FocusOptions = {}) => {
+		if ($mobile || $voiceCall) return;
 		chatInputElement?.focus(options);
 	};
 
@@ -678,6 +689,7 @@
 			const htmlContent = DOMPurify.sanitize(
 				marked
 					.parse(text, {
+						async: false,
 						breaks: true,
 						gfm: true
 					})
@@ -818,6 +830,8 @@
 
 	type ModelCapability =
 		| 'vision'
+		| 'audio_input'
+		| 'video_input'
 		| 'file_upload'
 		| 'web_search'
 		| 'image_generation'
@@ -840,6 +854,15 @@
 
 	let visionCapableModels = [];
 	$: visionCapableModels = getCapableModelIds(selectedModelIds, 'vision', modelCapabilitiesById);
+
+	const isNativeMedia = (contentType: string) => {
+		const capability = getMediaCapability(contentType);
+		return (
+			capability !== null &&
+			selectedModelIds.length > 0 &&
+			selectedModelIds.every((id) => modelCapabilitiesById[id]?.[capability])
+		);
+	};
 
 	let fileUploadCapableModels = [];
 	$: fileUploadCapableModels = getCapableModelIds(
@@ -1046,7 +1069,7 @@
 		files = files;
 		try {
 			if (fileItem.rainy_staging) {
-				const attachment = await stageRainyAttachment(localStorage.token, fileItem.file);
+				const attachment = await stageRainyAttachment(getAccessToken(), fileItem.upload);
 				Object.assign(fileItem, {
 					status: 'uploaded',
 					session_id: null,
@@ -1056,17 +1079,18 @@
 					size: attachment.size,
 					path: attachment.path,
 					url: attachment.path,
-					content_type: attachment.content_type || fileItem.file.type || 'application/octet-stream',
+					content_type: attachment.content_type || fileItem.upload.type || 'application/octet-stream',
 					expires_at: attachment.expires_at,
 					file: ''
 				});
+				delete fileItem.upload;
 				delete fileItem.rainy_staging;
 				return true;
 			}
 
 			const server = getFilesystemUploadMachine(machineIdOf(fileItem));
 			const machine = server
-				? resolveMachineTarget(machineIdOf(fileItem), $machines ?? [], localStorage.token, {
+				? resolveMachineTarget(machineIdOf(fileItem), $machines ?? [], getAccessToken(), {
 						chatId: sessionId,
 						modelId: selectedModels[0] ?? null
 					})
@@ -1077,24 +1101,36 @@
 			if (server.scope === 'chat' && !isSavedChatId(sessionId))
 				throw new Error('A saved chat is required for this machine');
 
-			const cwd =
+			// An edited image replaces the copy uploaded before it.
+			const previousPath = fileItem.path;
+			const directory =
+				previousPath?.replace(/[^\\/]+$/, '') ||
 				getCurrentDirectory?.(machineIdOf(fileItem)) ||
 				(machineContext?.machineId === machineIdOf(fileItem)
 					? machineContext?.currentDirectory
 					: null) ||
 				(await getCwd(machine))?.cwd;
-			if (!cwd) throw new Error($i18n.t('Could not determine the upload folder.'));
-			const uploadedFile = await uploadNewFileToMachine(machine, cwd, fileItem.file);
+			if (!directory) throw new Error($i18n.t('Could not determine the upload folder.'));
+			const uploadedFile =
+				previousPath === `${directory}${fileItem.upload.name}`
+					? await uploadToMachine(machine, directory, fileItem.upload)
+					: await uploadNewFileToMachine(machine, directory, fileItem.upload);
 			if (!uploadedFile) throw new Error($i18n.t('Failed to upload file.'));
+			if (previousPath && previousPath !== uploadedFile.path)
+				await deleteEntry(machine, previousPath);
 
 			fileItem.status = 'uploaded';
 			fileItem.session_id = sessionId;
 			fileItem.name = uploadedFile.path.split('/').pop() || fileItem.name;
-			fileItem.id = uploadedFile.path;
 			fileItem.path = uploadedFile.path;
-			fileItem.url = uploadedFile.path;
+			// An image, recording or video keeps pointing at its Open WebUI copy.
+			if (!fileItem.content_type) {
+				fileItem.id = uploadedFile.path;
+				fileItem.url = uploadedFile.path;
+				fileItem.file = uploadedFile;
+			}
 			fileItem.size = uploadedFile.size ?? fileItem.size;
-			fileItem.file = uploadedFile;
+			delete fileItem.upload;
 			showFileNavDir.set(uploadedFile.path);
 		} catch (error) {
 			fileItem.status = 'error';
@@ -1107,10 +1143,36 @@
 		return true;
 	};
 
+	// Put an edited image in its attachment's place, and over its copy on the machine.
+	const replaceImage = async (fileItem: any, image: any, upload: File) => {
+		const item =
+			fileItem.type === 'filesystem'
+				? {
+						...image,
+						type: 'filesystem',
+						machine_id: machineIdOf(fileItem),
+						session_id: fileItem.session_id,
+						path: fileItem.path,
+						status: fileItem.status
+					}
+				: image;
+		files = files.map((file) => (file === fileItem ? item : file));
+		imageGenerationEnabled = true;
+		focus();
+		if (item.type !== 'filesystem') return;
+
+		const name = (fileItem.path ?? fileItem.name).replace(/^.*[\\/]/, '');
+		// Markup turns any image into a PNG.
+		item.name = upload.type === fileItem.content_type ? name : `${name.replace(/\.\w+$/, '')}.png`;
+		item.upload = new File([upload], item.name, { type: upload.type });
+		if (item.status !== 'pending' && !(await uploadMachineFile(item, item.session_id)))
+			files = files.map((file) => (file === item ? image : file));
+	};
+
 	export const uploadPendingFiles = async (sessionId: string) => {
 		if (!sessionId) return false;
 		for (const fileItem of files.filter(
-			(item) => item.status === 'pending' && item.file instanceof File
+			(item) => item.status === 'pending' && item.upload instanceof File
 		)) {
 			if (chatId !== sessionId) return false;
 			if (!(await uploadMachineFile(fileItem, sessionId))) {
@@ -1119,7 +1181,7 @@
 				return false;
 			}
 		}
-		return !files.some((item) => item.status === 'pending' && item.file instanceof File);
+		return !files.some((item) => item.status === 'pending' && item.upload instanceof File);
 	};
 
 	const recordedAudioHandler = async (file: File) => {
@@ -1128,23 +1190,9 @@
 	};
 
 	const recordActions = {
-		record: async () => {
-			try {
-				let stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((err) => {
-					toast.error(
-						$i18n.t(`Permission denied when accessing microphone: {{error}}`, { error: err })
-					);
-					return null;
-				});
-				if (stream) {
-					stream.getTracks().forEach((track) => track.stop());
-					audioRecordingDisplayMedia = false;
-					audioRecording = true;
-				}
-				stream = null;
-			} catch {
-				toast.error($i18n.t('Permission denied when accessing microphone'));
-			}
+		record: () => {
+			audioRecordingDisplayMedia = false;
+			audioRecording = true;
 		},
 		captureAudio: () => {
 			audioRecordingDisplayMedia = true;
@@ -1206,8 +1254,23 @@
 
 		if (filesystemUploadMachine) {
 			fileItem.type = 'filesystem';
-			fileItem.file = file;
+			fileItem.upload = file;
 			fileItem.machine_id = filesystemUploadMachine.id;
+			// Images, and media the models take as is, are also saved to Open WebUI, which sends them to the model.
+			if (!rainyUploads && (isRasterImageContentType(file.type) || isNativeMedia(file.type))) {
+				try {
+					const uploadedMedia = await uploadFile(getAccessToken(), file, null, false);
+					if (!uploadedMedia) throw new Error($i18n.t('Failed to upload file.'));
+					fileItem.id = uploadedMedia.id;
+					fileItem.url = uploadedMedia.id;
+					fileItem.file = uploadedMedia;
+					fileItem.content_type = uploadedMedia.meta?.content_type || file.type;
+				} catch (error) {
+					toast.error(`${error}`);
+					files = files.filter((item) => item?.itemId !== tempItemId);
+					return;
+				}
+			}
 			fileItem.session_id = chatId || null;
 			if (rainyUploads) fileItem.rainy_staging = true;
 			if (!rainyUploads && !chatId && filesystemUploadMachine.scope === 'chat') {
@@ -1237,7 +1300,13 @@
 				}
 
 				// During the file upload, file content is automatically extracted.
-				const uploadedFile = await uploadFile(localStorage.token, file, metadata, process);
+				// Media every selected model takes as is needs no transcript.
+				const uploadedFile = await uploadFile(
+					getAccessToken(),
+					file,
+					metadata,
+					process && !isNativeMedia(file.type)
+				);
 
 				if (uploadedFile) {
 					console.log('File upload completed:', {
@@ -1251,7 +1320,8 @@
 						toast.warning(uploadedFile.error);
 					}
 
-					fileItem.status = 'uploaded';
+					fileItem.status = uploadedFile.error ? 'error' : 'uploaded';
+					fileItem.error = uploadedFile.error ?? '';
 					fileItem.file = uploadedFile;
 					fileItem.id = uploadedFile.id;
 					fileItem.collection_name =
@@ -1551,7 +1621,7 @@
 				const data = JSON.parse(textData);
 				if (data.type === 'chat' && data.id) {
 					// Fetch the chat title so the attachment arrives with a name tag.
-					const chat = await getChatById(localStorage.token, data.id);
+					const chat = await getChatById(getAccessToken(), data.id);
 					if (chat) {
 						const chatItem = {
 							type: 'chat',
@@ -1569,7 +1639,7 @@
 					return;
 				} else if (data.type === 'folder' && data.id) {
 					// Fetch the folder name; an ID alone makes a poor introduction.
-					const folder = await getFolderById(localStorage.token, data.id);
+					const folder = await getFolderById(getAccessToken(), data.id);
 					if (folder) {
 						const folderItem = {
 							type: 'folder',
@@ -1586,7 +1656,7 @@
 					return;
 				} else if (data.type === 'note' && data.id) {
 					// Fetch the note title before introducing it to the conversation.
-					const note = await getNoteById(localStorage.token, data.id);
+					const note = await getNoteById(getAccessToken(), data.id);
 					if (note) {
 						const noteItem = {
 							type: 'note',
@@ -1695,7 +1765,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1825,7 +1895,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1867,7 +1937,7 @@
 							atSelectedModel = data;
 						}
 
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1902,7 +1972,7 @@
 					selectedMachineId,
 					machineSkills,
 					onSelect: (e) => {
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -1927,7 +1997,7 @@
 					selectedMachineId,
 					machineSkills,
 					onSelect: (e) => {
-						focus({ preventScroll: true });
+						chatInputElement?.focus({ preventScroll: true });
 					},
 
 					insertTextHandler: insertTextAtCursor,
@@ -2327,6 +2397,10 @@
 														src={fileUrl}
 														alt=""
 														imageClassName=" size-10 rounded-xl object-cover"
+														mask={file.file?.meta?.data?.mask
+															? `${WEBUI_API_BASE_URL}/files/${file.file.meta.data.mask}/content`
+															: ''}
+														onEdit={(image, upload) => replaceImage(file, image, upload)}
 													/>
 													{#if selectedModelIds.length !== visionCapableModels.length}
 														<Tooltip
@@ -2479,7 +2553,7 @@
 														}
 
 														const res = await generateAutoCompletion(
-															localStorage.token,
+															getAccessToken(),
 															selectedModelIds.at(0),
 															text,
 															history?.currentId
@@ -3092,8 +3166,9 @@
 												<button
 													aria-label={$i18n.t('Stop')}
 													class="bg-base-0 hover:bg-base-100 text-base-800 dark:bg-base-700 dark:text-base-0 dark:hover:bg-base-800 transition rounded-full p-[0.3125rem]"
-													on:click={() => {
+													on:click={(e) => {
 														stopResponse();
+														if (e.detail === 0) focus();
 													}}
 												>
 													<svg
@@ -3122,31 +3197,8 @@
 															: `${inputId}-voice-input-button`}
 														class=" text-base-600 dark:text-base-300 hover:text-base-700 dark:hover:text-base-200 transition rounded-full p-1.5 self-center me-0.5"
 														type="button"
-														on:click={async () => {
-															try {
-																let stream = await navigator.mediaDevices
-																	.getUserMedia({ audio: true })
-																	.catch(function (err) {
-																		toast.error(
-																			$i18n.t(
-																				`Permission denied when accessing microphone: {{error}}`,
-																				{
-																					error: err
-																				}
-																			)
-																		);
-																		return null;
-																	});
-
-																if (stream) {
-																	recording = true;
-																	const tracks = stream.getTracks();
-																	tracks.forEach((track) => track.stop());
-																}
-																stream = null;
-															} catch {
-																toast.error($i18n.t('Permission denied when accessing microphone'));
-															}
+														on:click={() => {
+															recording = true;
 														}}
 														aria-label={$i18n.t('Voice Input')}
 													>
@@ -3266,7 +3318,9 @@
 
 						{#if $config?.license_metadata?.input_footer}
 							<div class=" text-xs text-base-500 text-center line-clamp-1 marked">
-								{@html DOMPurify.sanitize(marked($config?.license_metadata?.input_footer))}
+								{@html DOMPurify.sanitize(
+									marked($config?.license_metadata?.input_footer, { async: false })
+								)}
 							</div>
 						{:else}
 							<div class="mb-0.5" />

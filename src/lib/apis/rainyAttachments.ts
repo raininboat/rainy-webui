@@ -40,7 +40,7 @@ export const stageRainyAttachment = async (token: string, file: File) => {
 	form.append('file', file);
 	const response = await fetch(collectionUrl(RAINY_ATTACHMENT_MACHINE), {
 		method: 'POST',
-		headers: { Authorization: `Bearer ${token}` },
+		headers: { ...(token && { Authorization: `Bearer ${token}` }) },
 		body: form
 	});
 	const data = await response.json().catch(() => ({}));
@@ -62,7 +62,7 @@ export const saveRainyAttachmentToInbox = async (token: string, item: Attachment
 	const response = await fetch(rainyAttachmentUrl(item, 'save'), {
 		method: 'POST',
 		headers: {
-			Authorization: `Bearer ${token}`,
+			...(token && { Authorization: `Bearer ${token}` }),
 			'Content-Type': 'application/json'
 		},
 		body: '{}'

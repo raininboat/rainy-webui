@@ -64,15 +64,22 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events -->
-<!-- svelte-ignore a11y-no-static-element-interactions -->
 <svelte:element
 	this={displayMode ? 'div' : 'span'}
+	role="button"
+	tabindex="0"
 	class="cursor-pointer"
 	class:whitespace-pre-wrap={!renderToString}
 	on:click={() => {
 		copyToClipboard(content);
 		toast.success($i18n.t('Copied to clipboard'));
+	}}
+	on:keydown={(event) => {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			copyToClipboard(content);
+			toast.success($i18n.t('Copied to clipboard'));
+		}
 	}}
 >
 	{#if renderToString && renderedHTML}
