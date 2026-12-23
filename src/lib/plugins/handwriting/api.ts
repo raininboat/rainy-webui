@@ -1,3 +1,4 @@
+import { getAccessToken } from '$lib/stores/session';
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { RAINY_ATTACHMENT_MACHINE, usesRainyAttachments } from '$lib/apis/rainyAttachments';
 
@@ -19,10 +20,15 @@ export type Drawing = {
 export const isDrawing = (file: unknown): file is Drawing =>
 	(file as Drawing)?.type === 'handwriting';
 
+function authHeaders(): Record<string, string> {
+	const token = getAccessToken();
+	return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export async function loadDrawing(inkId: string, signal: AbortSignal) {
 	if (!key.test(inkId)) throw Error('手写图引用无效。');
 	const response = await fetch(url + '/' + inkId, {
-		headers: { Authorization: 'Bearer ' + localStorage.token },
+		headers: authHeaders(),
 		signal
 	});
 	const mime = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
@@ -63,7 +69,7 @@ export async function prepareDrawings(files: any[], owner: string) {
 				headers: {
 					'Content-Type': 'application/octet-stream',
 					...(typeof body === 'string' ? {} : { 'Content-Encoding': 'gzip' }),
-					Authorization: 'Bearer ' + localStorage.token
+					...authHeaders()
 				},
 				body
 			});
@@ -84,7 +90,7 @@ export async function saveToInbox(id: string) {
 	if (!key.test(id)) throw Error('手写图引用无效。');
 	const response = await fetch(url + '/' + id + '/save', {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.token },
+		headers: { 'Content-Type': 'application/json', ...authHeaders() },
 		body: '{}'
 	});
 	const result = await response.json().catch(() => ({}));

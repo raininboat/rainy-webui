@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getContext, onMount } from 'svelte';
+	import { getAccessToken } from '$lib/stores/session';
 	import { base } from '$app/paths';
 	import { WEBUI_API_BASE_URL } from '$lib/constants';
 	import {
@@ -33,8 +34,9 @@
 		const controller = new AbortController();
 		request = controller;
 		try {
+			const token = getAccessToken();
 			const response = await fetch(`${WEBUI_API_BASE_URL}/codex-visualizations/${path}`, {
-				headers: { Accept: 'application/json', Authorization: `Bearer ${localStorage.token}` },
+				headers: { Accept: 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
 				signal: controller.signal
 			});
 			if (!response.ok) {

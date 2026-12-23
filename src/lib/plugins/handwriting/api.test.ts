@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { clearAccessToken, setNativeSession } from '$lib/stores/session';
 import { canDraw, loadDrawing, prepareDrawings } from './api';
 
 vi.mock('$lib/constants', () => ({ WEBUI_API_BASE_URL: '/api/v1' }));
@@ -13,6 +14,7 @@ const draft = {
 const ink_id = 'a'.repeat(64);
 
 afterEach(() => {
+	clearAccessToken(false);
 	vi.unstubAllGlobals();
 });
 
@@ -42,6 +44,7 @@ describe('handwriting composer', () => {
 		});
 		expect(warn).toBe(true);
 		expect(upload.mock.calls[0][1].body).toBe(draft.draft);
+		expect(upload.mock.calls[0][1].headers).not.toHaveProperty('Authorization');
 		await prepareDrawings(ready, 'me');
 		expect(upload).toHaveBeenCalledTimes(1);
 	});
@@ -79,8 +82,8 @@ describe('handwriting originals', () => {
 		expect(fetcher.mock.calls[1][1].headers['Content-Encoding']).toBeUndefined();
 	});
 
-	it('accepts only WebP originals', async () => {
-		vi.stubGlobal('localStorage', { token: 'local' });
+	it('accepts only WebP originals and uses the native bearer when available', async () => {
+		setNativeSession('native', null);
 		const fetcher = vi.fn();
 		vi.stubGlobal('fetch', fetcher);
 		const { signal } = new AbortController();
@@ -88,6 +91,7 @@ describe('handwriting originals', () => {
 			fetcher.mockResolvedValueOnce(new Response('data', { headers: { 'Content-Type': type } }));
 			if (type === 'image/webp') {
 				expect((await loadDrawing(ink_id, signal)).type).toBe(type);
+				expect(fetcher.mock.calls[0][1].headers.Authorization).toBe('Bearer native');
 			} else {
 				await expect(loadDrawing(ink_id, signal)).rejects.toThrow();
 			}
