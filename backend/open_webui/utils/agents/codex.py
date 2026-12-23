@@ -128,6 +128,7 @@ async def run(transport, output, prompt, images, options):
                 params['config'][f'mcp_servers.{server["name"]}.url'] = options['open_webui_url'] + server['path']
                 params['config'][f'mcp_servers.{server["name"]}.bearer_token_env_var'] = 'OPEN_WEBUI_TOKEN'
         if options.get('resume'):
+            # TODO(upstream) Drop codex_resume.py and use upstream logic once the merge includes PR #37023.
             result = await resume_thread(client, params, options)
         else:
             result = await client.request('thread/start', params)

@@ -12,6 +12,17 @@ as the merge message. Preserve the original upstream commits, including their
 author identities and signatures. Resolve conflicts in the merge commit and
 test the resulting tree before release.
 
+### Codex long chats at the next upstream merge
+
+[PR #37023](https://github.com/open-webui/open-webui/pull/37023) implements
+the fix for [#37013](https://github.com/open-webui/open-webui/issues/37013).
+On the first merge that includes the fix, keep upstream's resume and fork
+logic in `utils/agents/codex.py` and remove the `resume_thread` import,
+`plugins/codex_resume.py`, and this reminder. Preserve local visualization
+support. Update `test/rainy/test_codex_completion.py` for upstream's metadata
+limit (1 in the PR, 3 locally) and error message. Keep the checks that both
+requests set `excludeTurns` and that a fork mismatch prevents `turn/start`.
+
 ## Development and release branches
 
 | Branch | Role |
