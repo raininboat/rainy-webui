@@ -254,7 +254,7 @@ def build_router(verified_user, find_connection, machine_url, workspace_policy):
     @router.post('/rainy-workspace/zotero/passages/search', include_in_schema=False)
     async def search(request: Request, user=Depends(verified_user)):
         try:
-            if not workspace_policy.same_origin(request) or request.headers.getlist('x-rainy-zotero-search') != ['1']:
+            if not workspace_policy.valid_browser_request(request, 'RainyZoteroSearchV1'):
                 raise SearchError(403, 'same_origin_required')
             connection = await find_connection(user, workspace_policy.MACHINE, request=request)
             if not connection or machine_url(connection) not in workspace_policy.LOCAL_MACHINES:

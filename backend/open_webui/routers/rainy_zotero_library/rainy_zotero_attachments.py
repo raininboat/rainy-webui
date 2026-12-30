@@ -45,6 +45,11 @@ def same_origin(request):
     return request.headers.get('host', '').lower() in hosts
 
 
+def valid_browser_request(request, marker):
+    # The SSO relay forwards X-Requested-With and reserves X-Rainy-* for internal traffic.
+    return request.headers.getlist('x-requested-with') == [marker] and same_origin(request)
+
+
 def response(status, payload):
     return JSONResponse(status_code=status, content=payload, headers=REPLY_HEADERS)
 
@@ -108,7 +113,7 @@ def build_router(verified_user, find_connection, machine_url):
 
     @router.post('/rainy-workspace/zotero/attachments/{key}/ensure', include_in_schema=False)
     async def ensure_attachment(key: str, request: Request, user=Depends(verified_user)):
-        if not same_origin(request) or request.headers.getlist('x-rainy-attachment') != ['1']:
+        if not valid_browser_request(request, 'RainyZoteroAttachmentV1'):
             return error(403, 'same_origin_required')
         if not KEY.fullmatch(key):
             return error(400, 'invalid_key')

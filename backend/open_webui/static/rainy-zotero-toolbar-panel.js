@@ -110,10 +110,14 @@ export async function openZotero(context, toolbarEndpoint, onClose) {
     if (cache?.has(cacheKey)) return cache.get(cacheKey);
     const response=await fetch(toolbarEndpoint,{
       method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',
-      headers:{'Content-Type':'application/json','X-Rainy-Zotero':'1'},
+      mode:'same-origin',referrerPolicy:'same-origin',referrer:'/',
+      headers:{'Content-Type':'application/json','X-Requested-With':'RainyZoteroV1'},
       signal:signal || lifetime.signal,body:JSON.stringify(operation)
     });
     const result=await response.json().catch(()=>null);
+    if (response.status===403 && result?.detail==='invalid_zotero_request') {
+      throw new Error('Zotero 请求未通过校验，请刷新聊天页面后重试。');
+    }
     if (!response.ok || !result || !Object.hasOwn(result,'zotero')) {
       throw new Error('无法使用 Zotero，请确认已登录、插件已启用，且有此工作台的访问权限。');
     }
