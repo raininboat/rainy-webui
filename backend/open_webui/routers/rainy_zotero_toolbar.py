@@ -17,7 +17,7 @@ from open_webui.models.functions import Functions
 from open_webui.utils.auth import get_verified_user
 from open_webui.utils.machines import find_machine_connection, get_machine_url
 from open_webui.routers.rainy_zotero_library.desktop_wake import wake_desktop
-from open_webui.routers.rainy_zotero_library.rainy_zotero_attachments import same_origin
+from open_webui.routers.rainy_zotero_library.rainy_zotero_attachments import valid_browser_request
 from open_webui.routers.rainy_zotero_library.site_assets import load_query_config
 from open_webui.routers.rainy_zotero_library.sync import sync_status
 
@@ -149,8 +149,8 @@ def cold_response(payload, accepts_gzip):
 
 @router.post('/{chat_id}')
 async def use_panel(operation: dict, request: Request, user=Depends(require_access)):
-    if request.headers.getlist('x-rainy-zotero') != ['1'] or not same_origin(request):
-        raise HTTPException(403)
+    if not valid_browser_request(request, 'RainyZoteroV1'):
+        raise HTTPException(403, 'invalid_zotero_request')
     op = operation.get('op')
     try:
         if op == 'library' and set(operation) <= {'op', 'known'}:

@@ -663,7 +663,8 @@ html[data-in-chat] #zotero-panel{flex:1;min-width:0;min-height:0;width:100%;bord
       }
       const response = await fetch(machineFiles + "/zotero/attachments/" + key + "/ensure", {
         method:"POST", credentials:"same-origin", redirect:"error", cache:"no-store",
-        headers:{"Content-Type":"application/json","X-Rainy-Attachment":"1"}, body:"{}"
+        mode:"same-origin", referrerPolicy:"same-origin", referrer:"/",
+        headers:{"Content-Type":"application/json","X-Requested-With":"RainyZoteroAttachmentV1"}, body:"{}"
       });
       const result = await response.json().catch(() => ({}));
       if (response.ok && result.key === key && safePDFName(result.filename)) return result.filename;
@@ -1295,11 +1296,12 @@ html[data-in-chat] #zotero-panel{flex:1;min-width:0;min-height:0;width:100%;bord
     if (location.protocol==="file:") throw new Error(unpublished);
     const res=await fetch("/api/v1/machines/rainy-workspace/zotero/passages/search",{
       method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,
-      headers:{"Content-Type":"application/json","X-Rainy-Zotero-Search":"1"},body:JSON.stringify({query,collection:key})
+      mode:"same-origin",referrerPolicy:"same-origin",referrer:"/",
+      headers:{"Content-Type":"application/json","X-Requested-With":"RainyZoteroSearchV1"},body:JSON.stringify({query,collection:key})
     });
     const payload=await res.json().catch(()=>({}));
-    if ((res.status===404 || res.status===405) && !res.headers.get("X-Rainy-Zotero-Search")) throw new Error(unpublished);
-    if (res.status===403 || res.status===401) throw new Error("请登录工作台并确认当前文库的访问权限。");
+    if (res.status===403 || res.status===401 || (res.status===404 && payload?.error==="workspace_unavailable")) throw new Error("请登录工作台并确认当前文库的访问权限。");
+    if (res.status===404 || res.status===405) throw new Error(unpublished);
     if (!res.ok) throw new Error(res.status===429 ? "检索服务繁忙，请稍后重试。" : "段落服务或查询向量模型暂不可用，请稍后重试。");
     if (!Array.isArray(payload.results)) throw new Error(unpublished);
     return {...payload,results:payload.results.filter(hit=>branch.get(key).has(hit.itemKey))};
